@@ -1,6 +1,10 @@
 name: Build Android demo APK
 
 on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/android-apk.yml
   workflow_dispatch:
     inputs:
       api_url:
@@ -17,7 +21,7 @@ jobs:
     timeout-minutes: 55
     env:
       APP_VARIANT: demo
-      EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.DEMO_API_URL }}
     steps:
       - uses: actions/checkout@v4
 
@@ -56,7 +60,7 @@ jobs:
           set +o pipefail
           yes | sdkmanager --licenses >/dev/null
           set -o pipefail
-          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+          sdkmanager --channel=3 'platforms;android-37.0' 'build-tools;37.0.0' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
 
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install
