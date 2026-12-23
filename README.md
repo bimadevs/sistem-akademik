@@ -1,56 +1,46 @@
-# Welcome to your Expo app 👋
+# Akademik UBD
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplikasi Android untuk pendataan mahasiswa internal Universitas Buddhi Dharma. Petugas menggunakan undangan untuk membuat akun, mengelola data, dan menyiapkan laporan A4. [Spesifikasi](docs/spesifikasi-sistem.md) · [Desain Android](DESIGN.md)
 
-## Get started
+Contoh laporan memakai data fiktif dari PostgreSQL lokal. [PDF contoh](artifacts/Laporan-Mahasiswa-contoh.pdf)
 
-1. Install dependencies
+## Mulai development
 
-   ```bash
-   npm install
-   ```
+Siapkan Node.js 24, npm, PostgreSQL lokal, dan perangkat Android atau emulator. Skrip penyiapan database memakai Python 3 dan koneksi admin lokal melalui `psql`. Untuk provisioning manual, atur role PostgreSQL runtime dan role migrasi yang terpisah, lalu isi [.env.example](.env.example) sebagai `.env.local`.
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npm ci
+npm --prefix server ci
+python3 scripts/setup-db.py
+npm --prefix server run migrate
+npm --prefix server start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Backend membaca `.env.local` dari root. Pengelola membuat undangan dan membagikannya kepada petugas secara privat. Seed opsional menambahkan 54 catatan fiktif untuk menguji pencarian, statistik, dan laporan lebih dari satu halaman.
 
-### Other setup steps
+```sh
+npm --prefix server run invite
+npm --prefix server run seed
+npm start
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Alamat default emulator adalah `http://10.0.2.2:3001/api/v1`. Untuk perangkat fisik, isi `EXPO_PUBLIC_API_URL` dengan alamat LAN komputer backend beserta `/api/v1`, lalu mulai ulang Metro. Kedua perangkat harus dapat saling menjangkau. Endpoint kesiapan mengembalikan HTTP 204 jika API dan database siap.
 
-## Learn more
+## Build APK demo dengan GitHub Actions
 
-To learn more about developing your project with Expo, look at the following resources:
+Jalankan workflow **Build Android demo APK** dari tab **Actions** di GitHub. Isi `api_url` dengan alamat backend yang bisa dijangkau perangkat Android, termasuk `/api/v1`. Contohnya `http://192.168.1.10:3001/api/v1` jika backend berjalan di jaringan lokal.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Setelah workflow lulus, unduh artefak **Akademik-UBD-demo** yang berisi APK dan checksum SHA-256. Build berjalan di runner GitHub. Profil demo memakai paket `app.sistemakademik.ubd.demo` dan mengizinkan HTTP untuk backend lokal. APK berjalan tanpa Metro. Backend tetap perlu aktif saat demo.
 
-## Join the community
+Profil production memakai HTTPS dan paket Android tanpa akhiran `.demo`. [Operasional dan rilis](docs/OPERATIONS.md)
 
-Join our community of developers creating universal apps.
+## Pemeriksaan
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```sh
+npm run lint
+npx tsc --noEmit
+npm --prefix server run typecheck
+npm --prefix server test
+```
+
+Uji integrasi memakai database terpisah berakhiran `_test` dan mengganti data fixture di sana. Catat pengujian Android sesuai [matriks QA](docs/TEST-PLAN.md).

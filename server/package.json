@@ -1,0 +1,26 @@
+{
+  "name": "sistem-akademik-api",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node --env-file-if-exists=../.env.local src/start.ts",
+    "migrate": "node --env-file-if-exists=../.env.local src/operations.ts migrate",
+    "invite": "node --env-file-if-exists=../.env.local src/operations.ts invite",
+    "seed": "node --env-file-if-exists=../.env.local src/operations.ts seed",
+    "typecheck": "tsc --noEmit",
+    "test": "node --env-file-if-exists=../.env.local --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.0.2",
+    "fastify": "^5.12.7",
+    "pg": "^8.22.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "typescript": "~6.0.3"
+  }
+}

@@ -1,0 +1,355 @@
+openapi: 3.1.0
+info:
+  title: API Pendataan Mahasiswa UBD
+  version: 1.0.0
+  description: Kontrak desain untuk Android dan backend.
+servers:
+  - url: /api/v1
+security:
+  - sessionToken: []
+paths:
+  /health/ready:
+    get:
+      operationId: getReadiness
+      summary: Periksa kesiapan API dan PostgreSQL
+      security: []
+      responses:
+        '204': {description: Layanan siap}
+        '503': {$ref: '#/components/responses/Error'}
+  /auth/register:
+    post:
+      operationId: registerStaff
+      summary: Daftarkan petugas dengan undangan
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password, invitationCode]
+              properties:
+                username: {type: string, minLength: 3, maxLength: 32, pattern: '^[A-Za-z0-9._-]+$'}
+                password: {type: string, minLength: 12, maxLength: 128, writeOnly: true}
+                invitationCode: {type: string, minLength: 1, maxLength: 128, writeOnly: true}
+      responses:
+        '201': {description: Akun dibuat}
+        '400': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/RateLimit'}
+        default: {$ref: '#/components/responses/Error'}
+  /auth/login:
+    post:
+      operationId: loginStaff
+      summary: Buat sesi petugas
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username: {type: string, minLength: 1, maxLength: 32}
+                password: {type: string, minLength: 1, maxLength: 128, writeOnly: true}
+      responses:
+        '200':
+          description: Sesi aktif
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, expiresAt]
+                properties:
+                  token: {type: string}
+                  expiresAt: {$ref: '#/components/schemas/Timestamp'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/RateLimit'}
+        default: {$ref: '#/components/responses/Error'}
+  /auth/session:
+    get:
+      operationId: verifySession
+      summary: Verifikasi sesi yang tersimpan di perangkat
+      responses:
+        '204': {description: Sesi masih aktif}
+        '401': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /auth/logout:
+    post:
+      operationId: logoutStaff
+      summary: Cabut sesi aktif
+      responses:
+        '204': {description: Sesi dicabut}
+        '401': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /faculties:
+    get:
+      operationId: listFaculties
+      summary: Daftar fakultas dalam urutan nama
+      responses:
+        '200':
+          description: Daftar fakultas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Faculty'}
+        '401': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /students:
+    get:
+      operationId: listStudents
+      summary: Cari dan filter daftar mahasiswa
+      parameters:
+        - name: q
+          in: query
+          schema: {type: string, maxLength: 120}
+        - $ref: '#/components/parameters/FacultyFilter'
+        - name: sort
+          in: query
+          schema: {type: string, enum: [name, recent], default: name}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, default: 1}
+        - name: pageSize
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+      responses:
+        '200':
+          description: Halaman mahasiswa
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, pageSize, total]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/Student'}
+                  page: {type: integer, minimum: 1}
+                  pageSize: {type: integer, minimum: 1, maximum: 100}
+                  total: {$ref: '#/components/schemas/Count'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createStudent
+      summary: Simpan mahasiswa baru
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StudentCreate'}
+      responses:
+        '201': {$ref: '#/components/responses/Student'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /students/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/Id'}
+    get:
+      operationId: getStudent
+      summary: Ambil detail mahasiswa
+      responses:
+        '200': {$ref: '#/components/responses/Student'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateStudent
+      summary: Koreksi mahasiswa menggunakan revisi terakhir
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StudentUpdate'}
+      responses:
+        '200': {$ref: '#/components/responses/Student'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /students/statistics:
+    get:
+      operationId: getStatistics
+      summary: Ringkasan jumlah mahasiswa
+      responses:
+        '200':
+          description: Jumlah keseluruhan dan rincian
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, byFaculty, byGender]
+                properties:
+                  total: {$ref: '#/components/schemas/Count'}
+                  byFaculty:
+                    type: array
+                    items:
+                      type: object
+                      required: [faculty, count]
+                      properties:
+                        faculty: {$ref: '#/components/schemas/Faculty'}
+                        count: {$ref: '#/components/schemas/Count'}
+                  byGender:
+                    type: array
+                    items:
+                      type: object
+                      required: [gender, count]
+                      properties:
+                        gender: {$ref: '#/components/schemas/Gender'}
+                        count: {$ref: '#/components/schemas/Count'}
+        '401': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /reports/students:
+    get:
+      operationId: getStudentReport
+      summary: Dataset yang dipakai bersama oleh pratinjau dan PDF
+      parameters:
+        - $ref: '#/components/parameters/FacultyFilter'
+      responses:
+        '200':
+          description: Snapshot laporan
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [generatedAt, faculty, total, rows]
+                properties:
+                  generatedAt: {$ref: '#/components/schemas/Timestamp'}
+                  faculty:
+                    description: Null berarti semua fakultas.
+                    anyOf:
+                      - $ref: '#/components/schemas/Faculty'
+                      - {type: 'null'}
+                  total: {$ref: '#/components/schemas/Count'}
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [nim, name, gender, faculty]
+                      properties:
+                        nim: {$ref: '#/components/schemas/Nim'}
+                        name: {$ref: '#/components/schemas/StudentName'}
+                        gender: {$ref: '#/components/schemas/Gender'}
+                        faculty: {$ref: '#/components/schemas/Faculty'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    sessionToken:
+      type: http
+      scheme: bearer
+  parameters:
+    FacultyFilter:
+      name: facultyId
+      in: query
+      description: Fakultas yang dipilih. Tanpa parameter mencakup semua fakultas.
+      schema: {$ref: '#/components/schemas/Id'}
+  responses:
+    Error:
+      description: Permintaan gagal
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    RateLimit:
+      description: Batas percobaan tercapai
+      headers:
+        Retry-After:
+          schema: {type: integer, minimum: 1}
+          description: Detik sebelum permintaan dapat dicoba lagi.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Student:
+      description: Detail mahasiswa
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Student'}
+  schemas:
+    Id: {type: string, format: uuid}
+    Timestamp: {type: string, format: date-time}
+    Count: {type: integer, minimum: 0}
+    Nim:
+      type: string
+      pattern: '^[0-9]{1,32}$'
+      examples: ['002026010001']
+    StudentName: {type: string, minLength: 1, maxLength: 120}
+    Gender: {type: string, enum: [PRIA, WANITA]}
+    Revision: {type: integer, minimum: 1}
+    Faculty:
+      type: object
+      required: [id, name]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        name: {type: string, minLength: 1, maxLength: 120}
+    Student:
+      type: object
+      required: [id, nim, name, gender, faculty, createdAt, updatedAt, revision]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        nim: {$ref: '#/components/schemas/Nim'}
+        name: {$ref: '#/components/schemas/StudentName'}
+        gender: {$ref: '#/components/schemas/Gender'}
+        faculty: {$ref: '#/components/schemas/Faculty'}
+        createdAt: {$ref: '#/components/schemas/Timestamp'}
+        updatedAt: {$ref: '#/components/schemas/Timestamp'}
+        revision: {$ref: '#/components/schemas/Revision'}
+    StudentCreate:
+      type: object
+      additionalProperties: false
+      required: [nim, name, gender, facultyId]
+      properties:
+        nim: {$ref: '#/components/schemas/Nim'}
+        name: {$ref: '#/components/schemas/StudentName'}
+        gender: {$ref: '#/components/schemas/Gender'}
+        facultyId: {$ref: '#/components/schemas/Id'}
+    StudentUpdate:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      minProperties: 2
+      properties:
+        revision: {$ref: '#/components/schemas/Revision'}
+        nim: {$ref: '#/components/schemas/Nim'}
+        name: {$ref: '#/components/schemas/StudentName'}
+        gender: {$ref: '#/components/schemas/Gender'}
+        facultyId: {$ref: '#/components/schemas/Id'}
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - VALIDATION_ERROR
+            - INVALID_INVITATION
+            - INVALID_CREDENTIALS
+            - UNAUTHENTICATED
+            - NOT_FOUND
+            - USERNAME_EXISTS
+            - NIM_EXISTS
+            - STALE_REVISION
+            - RATE_LIMITED
+            - UNAVAILABLE
+            - INTERNAL_ERROR
+        message: {type: string}
+        fieldErrors:
+          type: object
+          additionalProperties:
+            type: array
+            items: {type: string}

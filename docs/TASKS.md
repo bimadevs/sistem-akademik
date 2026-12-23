@@ -1,0 +1,22 @@
+# Rencana implementasi
+
+Urutan berikut menghubungkan peran, kontrak, UI, dan bukti uji. Status implementasi demo dicatat setelah tabel.
+
+| Urutan | Backend dan data | Android | Penerimaan |
+| --- | --- | --- | --- |
+| 1. Pengelola menyiapkan akses | Siapkan PostgreSQL lokal, migrasi, fakultas awal, pemeriksaan kesiapan, dan pembuatan undangan. | Penyiapan URL API lokal dan verifikasi koneksi perangkat. | Jalankan dari database kosong. Ulangi migrasi pada database yang sudah seskema. |
+| 2. Petugas mulai bekerja | Implementasikan daftar, masuk, verifikasi sesi, dan keluar. | Layar Masuk dan Daftar, pemulihan sesi, status loading, dan penanganan error. | QA-01 sampai QA-04. |
+| 3. Petugas mendata | Implementasikan daftar, fakultas, tambah, detail, dan koreksi. | Tab Mahasiswa, input, pencarian, filter, serta keadaan kosong dan gagal. | QA-06 sampai QA-09. |
+| 4. Petugas menavigasi dan meninjau | Implementasikan statistik. Gunakan daftar dan detail untuk fakultas, riwayat, dan kartu. | GIF asli, versi diam, enam pintasan, kartu, statistik, dan tiga tab. | QA-05, QA-10, QA-13. |
+| 5. Petugas menyerahkan laporan | Implementasikan dataset laporan dari satu pembacaan. | Filter, pratinjau, pembentukan PDF, cetak, dan bagikan. | QA-11, QA-12, QA-15. |
+| 6. Siapkan demonstrasi dan rilis | Verifikasi kontrak, target latensi, cadangan, dan migrasi lingkungan uji. | Lint, typecheck, uji build Android, dan demonstrasi dari sesi baru. | QA-14, QA-16, dan bukti akhir di rencana pengujian. |
+
+Perubahan kebutuhan dicatat lebih dulu di PRD atau dokumen pemiliknya. Jika dampaknya melewati batas Android–API, perbarui kontrak OpenAPI dan skenario penerimaan bersama. Bukti implementasi dicatat pada kasus QA terkait. [Rencana Pengujian](TEST-PLAN.md)
+
+## Verifikasi demo
+
+- Migrasi PostgreSQL 18.7 diterapkan ulang pada database lokal pengujian. Uji integrasi lulus untuk undangan, sesi, NIM ganda, revisi, filter, pagination, statistik, dan snapshot laporan.
+- Uji HTTP lokal dengan 1.000 catatan dan lima permintaan paralel mencapai p95 189,1 ms pada pengukuran yang dicatat. Validasi OpenAPI, lint, dan typecheck aplikasi serta backend lulus.
+- Emulator Android menjalankan pendaftaran, login ke API, pencarian NIM, buka detail, dan pembentukan PDF. Peralihan ke Beranda setelah login mendapat perbaikan tersendiri dan masuk pemeriksaan APK demo.
+- PDF contoh berisi 54 catatan fiktif dari PostgreSQL. Keempat halaman A4 telah diperiksa untuk nomor halaman, header tabel, dan jumlah NIM. [PDF contoh](../artifacts/Laporan-Mahasiswa-contoh.pdf)
+- Persiapan production meliputi profil build HTTPS dan panduan operasi. Uji database eksternal, pemulihan cadangan, serta rilis production mengikuti lingkungan production saat tersedia.

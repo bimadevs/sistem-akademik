@@ -1,0 +1,270 @@
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
+import { useRef, useState, useEffect } from 'react';
+import { Alert, FlatList, Pressable, View } from 'react-native';
+
+import { Choices, Select } from '@/components/academic/choices';
+import { usePalette } from '@/components/academic/theme';
+import { AppIcon, Button, Copy, Field, Heading, Loading, Message, Screen } from '@/components/academic/ui';
+import { ApiError, describe, genderLabel, type Faculty, type Gender, type Student, type StudentPage } from '@/lib/api';
+import { useSession } from '@/lib/session';
+
+const date = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' });
+
+export function useFaculties() {
+  const { api } = useSession();
+  return useQuery({ queryKey: ['faculties'], queryFn: ({ signal }) => api<Faculty[]>('/faculties', { signal }) });
+}
+
+function useStudent(id: string) {
+  const { api } = useSession();
+  return useQuery({
+    queryKey: ['student', id],
+    enabled: !!id,
+    queryFn: ({ signal }) => api<Student>(`/students/${encodeURIComponent(id)}`, { signal }),
+  });
+}
+
+export function StudentList({ select = false }: { select?: boolean }) {
+  const { facultyId, sort } = useLocalSearchParams<{ facultyId?: string; sort?: string }>();
+  const recent = sort === 'recent';
+  const { api } = useSession();
+  const faculties = useFaculties();
+  const palette = usePalette();
+  const [text, setText] = useState('');
+  const [search, setSearch] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(text.trim()), 260);
+    return () => clearTimeout(timer);
+  }, [text]);
+
+  const list = useInfiniteQuery({
+    queryKey: ['students', facultyId ?? '', recent, search],
+    initialPageParam: 1,
+    queryFn: ({ signal, pageParam }) => {
+      const params = new URLSearchParams({ page: String(pageParam) });
+      if (facultyId) params.set('facultyId', facultyId);
+      if (search) params.set('q', search);
+      if (recent) params.set('sort', 'recent');
+      return api<StudentPage>(`/students?${params}`, { signal });
+    },
+    getNextPageParam: (last) => last.page * last.pageSize < last.total ? last.page + 1 : undefined,
+  });
+  const unique = new Map(list.data?.pages.flatMap((page) => page.items.map((item) => [item.id, item] as const)));
+  const rows = [...unique.values()];
+  const activeFaculty = faculties.data?.find((faculty) => faculty.id === facultyId);
+  const title = select ? 'Kartu Mahasiswa' : recent ? 'Riwayat Pendataan' : 'Data Mahasiswa';
+  const resetFilters = () => {
+    setText('');
+    setSearch('');
+    if (facultyId) router.setParams({ facultyId: undefined });
+  };
+  return (
+    <Screen scroll={false}>
+      <Heading back={select} action={!select && <Button variant="tonal" icon="add" label="Tambah"
+        onPress={() => router.push('/mahasiswa/tambah')} />}>{title}</Heading>
+      <Field placeholder="Nama atau NIM" label="Cari mahasiswa" value={text} onChangeText={setText} maxLength={120} autoCorrect={false} />
+      {facultyId && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <Copy kind="label" tone="primary" style={{ flex: 1 }}>{activeFaculty?.name ?? 'Fakultas terpilih'}</Copy>
+        <Button label="Hapus filter" variant="outline" onPress={resetFilters} />
+      </View>}
+      {recent && <Button label="Urutan nama" variant="outline" onPress={() => router.setParams({ sort: 'name' })} />}
+      {list.isError && <Message error text={describe(list.error)} action={<Button label="Coba lagi" variant="outline"
+        onPress={() => void (list.isFetchNextPageError ? list.fetchNextPage() : list.refetch())} />} />}
+      {list.isPending ? <Loading /> : (
+        <FlatList
+          data={rows} keyExtractor={(item) => item.id} keyboardShouldPersistTaps="handled"
+          refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => void list.refetch()}
+          onEndReached={() => {
+            if (list.hasNextPage && !list.isFetching && !list.isFetchNextPageError) void list.fetchNextPage();
+          }}
+          contentContainerStyle={{ paddingBottom: 32 }}
+          ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: palette.divider }} />}
+          ListFooterComponent={list.isFetchingNextPage ? <Loading /> : undefined}
+          ListEmptyComponent={!list.isError ? <Message
+            text={search || facultyId ? 'Tidak ada mahasiswa yang cocok.' : 'Belum ada data mahasiswa.'}
+            action={search || facultyId ? <Button label="Hapus pencarian dan filter" variant="outline" onPress={resetFilters} /> : null}
+          /> : undefined}
+          renderItem={({ item }) => (
+            <Pressable accessibilityRole="button" android_ripple={{ color: palette.selected }}
+              onPress={() => router.push(select ? { pathname: '/kartu/[id]', params: { id: item.id } }
+                : { pathname: '/mahasiswa/[id]', params: { id: item.id } })}
+              style={{ minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 4 }}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Copy>{item.name}</Copy>
+                <Copy kind="caption" tone="secondary">{item.nim}{recent ? ` · ${date.format(new Date(item.createdAt))}` : ''}</Copy>
+              </View>
+              <AppIcon name="chevron-right" tone="secondary" />
+            </Pressable>
+          )}
+        />
+      )}
+    </Screen>
+  );
+}
+
+export function Faculties() {
+  const result = useFaculties();
+  const palette = usePalette();
+  return (
+    <Screen>
+      <Heading back>Fakultas</Heading>
+      {result.isPending ? <Loading /> : result.isError ? <Message text={describe(result.error)} error
+        action={<Button label="Coba lagi" variant="outline" onPress={() => void result.refetch()} />} /> :
+        result.data.length === 0 ? <Message text="Belum ada fakultas yang tersedia." /> :
+        <View style={{ borderTopWidth: 1, borderColor: palette.divider }}>
+          {result.data.map((faculty) => (
+            <Pressable key={faculty.id} accessibilityRole="button" android_ripple={{ color: palette.selected }}
+              onPress={() => router.navigate({ pathname: '/mahasiswa', params: { facultyId: faculty.id, sort: 'name' } })}
+              style={{ flexDirection: 'row', alignItems: 'center', minHeight: 56, padding: 12, gap: 12, borderBottomWidth: 1, borderColor: palette.divider }}>
+              <AppIcon name="account-balance" />
+              <Copy style={{ flex: 1 }}>{faculty.name}</Copy>
+              <AppIcon name="chevron-right" tone="secondary" />
+            </Pressable>
+          ))}
+        </View>}
+    </Screen>
+  );
+}
+
+export function StudentDetail({ card = false }: { card?: boolean }) {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const result = useStudent(id);
+  const palette = usePalette();
+  const student = result.data;
+  return (
+    <Screen narrow>
+      <Heading back>{card ? 'Kartu Mahasiswa' : 'Detail mahasiswa'}</Heading>
+      {result.isPending ? <Loading /> : result.isError ? <Message error text={describe(result.error)}
+        action={<Button label="Coba lagi" variant="outline" onPress={() => void result.refetch()} />} /> : student && (
+        <>
+          <View style={{
+            padding: 24, gap: 12, borderRadius: 16, borderWidth: 1,
+            backgroundColor: card ? palette.primary : palette.surface, borderColor: card ? palette.primary : palette.divider,
+          }}>
+            {card && <AppIcon name="badge" tone="onPrimary" />}
+            <Copy kind="title" tone={card ? 'onPrimary' : 'ink'}>{student.name}</Copy>
+            <Copy tone={card ? 'onPrimary' : 'secondary'}>{student.nim}</Copy>
+            <Copy kind="label" tone={card ? 'onPrimary' : 'ink'}>{student.faculty.name}</Copy>
+            {!card && <Copy>{genderLabel(student.gender)}</Copy>}
+          </View>
+          {!card && <Button label="Ubah data" icon="edit" onPress={() => router.push({ pathname: '/mahasiswa/[id]/ubah', params: { id } })} />}
+        </>
+      )}
+    </Screen>
+  );
+}
+
+type Draft = { nim: string; name: string; gender: Gender | ''; facultyId: string };
+
+function initialDraft(student?: Student): Draft {
+  return { nim: student?.nim ?? '', name: student?.name ?? '', gender: student?.gender ?? '', facultyId: student?.faculty.id ?? '' };
+}
+
+export function StudentEditor({ student }: { student?: Student }) {
+  const { api, state } = useSession();
+  const navigation = useNavigation();
+  const client = useQueryClient();
+  const faculties = useFaculties();
+  const [draft, setDraft] = useState(() => initialDraft(student));
+  const [baseline, setBaseline] = useState(student);
+  const [latest, setLatest] = useState<Student>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const [savedId, setSavedId] = useState('');
+  const inFlight = useRef(false);
+
+  const dirty = Object.entries(draft).some(([key, value]) => initialDraft(baseline)[key as keyof Draft] !== value);
+  usePreventRemove(state === 'member' && !savedId && dirty, ({ data }) => {
+    Alert.alert('Buang perubahan?', 'Data pada formulir belum tersimpan.', [
+      { text: 'Kembali ke formulir', style: 'cancel' },
+      { text: 'Buang', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+    ]);
+  });
+  useEffect(() => {
+    if (savedId) router.replace({ pathname: '/mahasiswa/[id]', params: { id: savedId } });
+  }, [savedId]);
+
+  function set<K extends keyof Draft>(field: K, value: Draft[K]) {
+    setDraft((previous) => ({ ...previous, [field]: value }));
+  }
+
+  async function save() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError(undefined);
+    setLatest(undefined);
+    const fields = { ...draft, nim: draft.nim.trim(), name: draft.name.trim() };
+    try {
+      const saved = await api<Student>(baseline ? `/students/${baseline.id}` : '/students', {
+        method: baseline ? 'PATCH' : 'POST',
+        body: baseline ? { ...fields, revision: baseline.revision } : fields,
+      });
+      if (baseline) client.setQueryData(['student', saved.id], saved);
+      void client.invalidateQueries({ queryKey: ['students'] });
+      void client.invalidateQueries({ queryKey: ['statistics'] });
+      void client.invalidateQueries({ queryKey: ['report'] });
+      setSavedId(saved.id);
+    } catch (problem) {
+      setError(problem);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function reviewLatest() {
+    if (!baseline) return;
+    try {
+      setLatest(await api<Student>(`/students/${baseline.id}`));
+    } catch (problem) {
+      Alert.alert('Gagal memuat data terbaru', describe(problem));
+    }
+  }
+
+  const errors = error instanceof ApiError ? error.fields : {};
+  const stale = error instanceof ApiError && error.code === 'STALE_REVISION';
+  const unknownSave = error instanceof ApiError && ['NETWORK', 'INVALID_RESPONSE'].includes(error.code);
+  return (
+    <Screen narrow keyboard>
+      <Heading back>{student ? 'Ubah mahasiswa' : 'Tambah mahasiswa'}</Heading>
+      <Field label="NIM" value={draft.nim} onChangeText={(v) => set('nim', v)} keyboardType="number-pad"
+        maxLength={32} error={errors.nim?.[0]} />
+      <Field label="Nama mahasiswa" value={draft.name} onChangeText={(v) => set('name', v)}
+        autoCapitalize="words" error={errors.name?.[0]} />
+      <View style={{ gap: 8 }}>
+        <Copy kind="label">Jenis kelamin</Copy>
+        <Choices options={[{ value: 'PRIA', label: 'Pria' }, { value: 'WANITA', label: 'Wanita' }]}
+          value={draft.gender} onChange={(value) => set('gender', value as Gender)} />
+        {errors.gender?.[0] && <Copy kind="caption" tone="error">{errors.gender[0]}</Copy>}
+      </View>
+      {faculties.isError ? <Message text={describe(faculties.error)} error
+        action={<Button label="Coba lagi" variant="outline" onPress={() => void faculties.refetch()} />} /> :
+        <Select label="Fakultas" options={(faculties.data ?? []).map((faculty) => ({ value: faculty.id, label: faculty.name }))}
+          value={draft.facultyId} onChange={(value) => set('facultyId', value)} disabled={faculties.isPending} error={errors.facultyId?.[0]} />}
+      {!!error && <Message text={unknownSave ? 'Hasil simpan belum dapat dipastikan. Periksa NIM pada daftar mahasiswa sebelum mencoba lagi.' : describe(error)} error
+        action={stale && !latest ? <Button label="Lihat data terbaru" variant="outline" onPress={() => void reviewLatest()} /> : undefined} />}
+      {latest && <Message text={`Data terbaru: ${latest.name} · ${latest.nim} · ${genderLabel(latest.gender)} · ${latest.faculty.name}`}
+        action={<Button label="Gunakan data terbaru" variant="outline" onPress={() => {
+          setBaseline(latest); setDraft(initialDraft(latest)); setLatest(undefined); setError(undefined);
+        }} />} />}
+      <Button label="Simpan" icon="save" busy={busy} onPress={() => void save()}
+        disabled={!draft.nim.trim() || !draft.name.trim() || !draft.gender || !draft.facultyId || stale || (!!student && !dirty)} />
+    </Screen>
+  );
+}
+
+export function EditStudent() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const result = useStudent(id);
+  if (result.data) return <StudentEditor key={id} student={result.data} />;
+  return (
+    <Screen narrow>
+      <Heading back>Ubah mahasiswa</Heading>
+      {result.isPending ? <Loading /> : <Message error text={describe(result.error)}
+        action={<Button label="Coba lagi" variant="outline" onPress={() => void result.refetch()} />} />}
+    </Screen>
+  );
+}

@@ -1,0 +1,37 @@
+# Spesifikasi antarmuka Android
+
+## Arah visual
+
+Warna, tipografi, ukuran, komponen, motion, dan pemeriksaan visual mengikuti [Standar Desain Android](../DESIGN.md). Dokumen ini menetapkan rute, fungsi, dan keadaan setiap layar.
+
+## Navigasi dan isi layar
+
+Layout publik memuat Masuk dan Daftar. Layout privat mempunyai tab Beranda, Mahasiswa, dan Laporan. Saat pemulihan sesi dari perangkat, aplikasi menunggu hasil verifikasi token sebelum menampilkan data internal.
+
+| Layar | Rute usulan | Isi dan tindakan | ID |
+| --- | --- | --- | --- |
+| Masuk | `/masuk` | Identitas UBD, nama pengguna, kata sandi, Masuk, dan tautan Daftar. | FR-02 |
+| Daftar | `/daftar` | Nama pengguna, kata sandi, kode undangan, dan Buat akun. Sukses mengarahkan ke Masuk. | FR-01 |
+| Beranda | `/beranda` | Identitas UBD, banner GIF, dan kisi 3 × 2. Baris pertama Data Mahasiswa, Fakultas, Laporan. Baris kedua Kartu Mahasiswa, Riwayat Pendataan, Statistik. Keluar tersedia pada menu header. | FR-02, FR-03 |
+| Data Mahasiswa | `/mahasiswa` | Pencarian, Tambah, dan daftar. Nama menjadi judul baris dan NIM menjadi informasi sekunder. | FR-04, FR-05 |
+| Fakultas | `/fakultas` | Daftar fakultas. Ketukan membuka daftar mahasiswa dengan filter fakultas aktif. | FR-06 |
+| Tambah dan Ubah | `/mahasiswa/tambah`, `/mahasiswa/[id]/ubah` | NIM dengan papan ketik digit, nama, pilihan Pria/Wanita, pemilih fakultas, dan Simpan. | FR-05 |
+| Detail | `/mahasiswa/[id]` | Nama, NIM, jenis kelamin, fakultas, dan tindakan Ubah. | FR-04, FR-05 |
+| Kartu Mahasiswa | `/kartu`, `/kartu/[id]` | Daftar pilihan yang bisa dicari dan kartu dengan nama, NIM, serta fakultas. | FR-07 |
+| Riwayat Pendataan | `/mahasiswa?sort=recent` | Daftar dari waktu pencatatan terbaru, tanggal pencatatan, dan akses detail. | FR-08 |
+| Statistik | `/statistik` | Jumlah keseluruhan dan rincian per fakultas serta jenis kelamin dengan angka dan label. | FR-09 |
+| Laporan | `/laporan` | Pemilih fakultas, tanggal, total, dan pratinjau semua kolom laporan. Tindakan Siapkan PDF membuka opsi Cetak dan Bagikan. | FR-10 |
+
+Banner berasal dari file `.gif` yang dibundel dan diputar sekali saat beranda dibuka. Saat pengurangan gerakan aktif, gunakan gambar diam yang sepadan. Pintasan tetap dapat disentuh selama animasi.
+
+## Keadaan dan pemulihan
+
+| Konteks | Memuat | Kosong | Gagal | Berhasil |
+| --- | --- | --- | --- | --- |
+| Masuk dan Daftar | Tahan pengiriman ulang selama permintaan. | Tampilkan label dan petunjuk singkat. | Pertahankan nama pengguna dan tampilkan pesan yang dapat ditindaklanjuti. | Masuk membuka Beranda. Daftar membuka Masuk. |
+| Daftar, Fakultas, Kartu, dan Riwayat | Pisahkan pemuatan awal dan lanjutan. | Bedakan basis data kosong dari pencarian yang tidak cocok. | Tampilkan Coba lagi. Saat halaman lanjutan gagal, pertahankan hasil yang sudah ada. | Buka detail tanpa kehilangan posisi daftar ketika kembali. |
+| Formulir mahasiswa | Tombol Simpan menunggu hasil. | Kolom baru memakai label permanen. | Pertahankan isian dan fokus pada kesalahan pertama. Untuk revisi usang, tawarkan meninjau data terbaru. | Buka detail tersimpan dan segarkan daftar. |
+| Statistik | Tampilkan indikator. | Tampilkan total nol. | Tampilkan Coba lagi. | Tampilkan angka dan label yang dapat dibaca TalkBack. |
+| Laporan | Nonaktifkan PDF sampai data dan proses pembentukan selesai. | Tampilkan filter aktif dan pesan belum ada data yang bisa dicetak. | Pertahankan filter. Pembatalan cetak kembali ke pratinjau. | PDF dapat dibagikan atau masuk dialog cetak. |
+
+Respons pencarian atau filter yang terlambat tidak boleh menimpa hasil yang lebih baru. Kembali dari formulir yang berubah meminta konfirmasi. Jika jaringan putus dan status commit belum diketahui, jelaskan cara memeriksa data sebelum mengirim ulang. Saat sesi berakhir, hapus data privat dari tampilan dan memori sesi. Gangguan API saat verifikasi sesi menampilkan opsi Coba lagi.

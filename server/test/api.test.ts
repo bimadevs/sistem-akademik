@@ -1,0 +1,160 @@
+import { strict as assert } from 'node:assert';
+import { randomUUID } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
+import { after, before, test } from 'node:test';
+
+import type { FastifyInstance, InjectOptions } from 'fastify';
+import { createApp } from '../src/app.ts';
+import { connect, digest, migrate } from '../src/db.ts';
+import { issueInvitation, seedDemo } from '../src/operations.ts';
+
+const prefix = '/api/v1';
+const runtimeUrl = process.env.TEST_DATABASE_URL;
+const ownerUrl = process.env.TEST_MIGRATION_DATABASE_URL;
+const dbEnabled = !!runtimeUrl && !!ownerUrl;
+const target = runtimeUrl && new URL(runtimeUrl).pathname;
+if (dbEnabled && (!target || !target.endsWith('_test') || new URL(ownerUrl!).pathname !== target ||
+    runtimeUrl === process.env.DATABASE_URL)) {
+  throw new Error('Pengujian integrasi memerlukan database terpisah berakhiran _test.');
+}
+
+let app: FastifyInstance;
+let receiver: ReturnType<typeof connect>;
+let owner: ReturnType<typeof connect>;
+const username = 'petugas.qa';
+const password = 'Sandi lokal untuk pengujian';
+let token: string;
+let science: string;
+let student: string;
+
+const call = (method: InjectOptions['method'], path: string, payload?: object, bearer?: string) =>
+  app.inject({ method, url: prefix + path, payload, headers: bearer ? { authorization: `Bearer ${bearer}` } : {} });
+
+const register = (invitationCode: string, user = username) =>
+  call('POST', '/auth/register', { username: user, password, invitationCode });
+
+before(async () => {
+  if (!dbEnabled) return;
+  receiver = connect(runtimeUrl);
+  owner = connect(ownerUrl);
+  const names = await Promise.all([owner, receiver].map(async (pool) =>
+    (await pool.query<{ name: string }>('SELECT current_database() AS name')).rows[0].name));
+  assert.ok(names.every((name) => name === target!.slice(1)), 'Database pengujian harus cocok dengan konfigurasi');
+  await migrate(owner);
+  await migrate(owner);
+  await owner.query('TRUNCATE staff_sessions, staff_invitations, staff_accounts, students');
+  await owner.query("DELETE FROM faculties WHERE name <> 'Sains dan Teknologi'");
+  app = await createApp(receiver);
+});
+
+after(async () => {
+  await app?.close();
+  await receiver?.end();
+  await owner?.end();
+});
+
+const options = { skip: !dbEnabled && 'Konfigurasi database pengujian belum diatur' };
+
+test('QA-01 dan QA-02 — undangan atomik, kedaluwarsa, dan rollback nama pengguna', options, async () => {
+  assert.equal((await call('GET', '/health/ready')).statusCode, 204);
+  const code = await issueInvitation(owner);
+  const results = await Promise.all([register(code), register(code, 'petugas.qa2')]);
+  assert.deepEqual(results.map((response) => response.statusCode).sort(), [201, 400]);
+
+  const winner = results[0].statusCode === 201 ? username : 'petugas.qa2';
+  const next = await issueInvitation(owner);
+  assert.equal((await register(next, winner)).json().code, 'USERNAME_EXISTS');
+  assert.equal((await register(next, winner === username ? 'petugas.qa2' : username)).statusCode, 201);
+  assert.equal((await register(next, 'petugas.qa3')).json().code, 'INVALID_INVITATION');
+
+  const expired = await issueInvitation(owner);
+  await owner.query("UPDATE staff_invitations SET created_at = now() - interval '2 days', expires_at = now() - interval '1 day' WHERE code_digest = $1", [digest(expired)]);
+  assert.equal((await register(expired, 'petugas.qa4')).json().code, 'INVALID_INVITATION');
+  assert.equal((await owner.query('SELECT count(*)::int AS total FROM staff_accounts')).rows[0].total, 2);
+});
+
+test('QA-03 dan QA-04 — proteksi rute, validasi sesi, pencabutan, batas percobaan', options, async () => {
+  for (const [method, path] of [
+    ['GET', '/auth/session'], ['POST', '/auth/logout'], ['GET', '/faculties'], ['GET', '/students'],
+    ['POST', '/students'], ['GET', '/students/statistics'], ['GET', '/reports/students'],
+    ['GET', `/students/${randomUUID()}`], ['PATCH', `/students/${randomUUID()}`],
+  ] as const) {
+    assert.equal((await call(method, path)).statusCode, 401);
+  }
+  const signIn = () => call('POST', '/auth/login', { username, password });
+  const login = await signIn();
+  assert.equal(login.statusCode, 200);
+  assert.equal(login.headers['cache-control'], 'no-store');
+  const revoked = login.json().token;
+  assert.equal((await call('GET', '/auth/session', undefined, revoked)).statusCode, 204);
+  assert.equal((await call('POST', '/auth/logout', {}, revoked)).statusCode, 204);
+  assert.equal((await call('GET', '/auth/session', undefined, revoked)).statusCode, 401);
+  const expired = (await signIn()).json().token;
+  await owner.query("UPDATE staff_sessions SET created_at = now() - interval '2 days', expires_at = now() - interval '1 day' WHERE token_digest = $1", [digest(expired)]);
+  assert.equal((await call('GET', '/students', undefined, expired)).statusCode, 401);
+  token = (await signIn()).json().token;
+  assert.equal((await call('GET', '/auth/session', undefined, token)).statusCode, 204);
+  for (let attempt = 0; attempt < 11; attempt += 1) {
+    const rejected = await call('POST', '/auth/login', { username: 'unknown-account', password });
+    assert.equal(rejected.statusCode, attempt < 10 ? 401 : 429);
+    if (attempt === 10) assert.ok(Number(rejected.headers['retry-after']) > 0);
+  }
+});
+
+test('QA-06 sampai QA-09 — persistensi, NIM, pencarian dan koreksi bersamaan', options, async () => {
+  science = (await call('GET', '/faculties', undefined, token)).json()[0].id;
+  const body = { nim: '002026010001', name: 'Ayu & Putri', gender: 'WANITA', facultyId: science };
+  const attempts = await Promise.all([call('POST', '/students', body, token), call('POST', '/students', body, token)]);
+  assert.deepEqual(attempts.map((response) => response.statusCode).sort(), [201, 409]);
+  student = attempts.find((response) => response.statusCode === 201)!.json().id;
+  assert.equal(attempts.find((response) => response.statusCode === 409)!.json().code, 'NIM_EXISTS');
+
+  for (const [key, value] of [['nim', 2026010001], ['facultyId', randomUUID()], ['gender', 'INVALID'], ['name', ' ']]) {
+    assert.equal((await call('POST', '/students', { ...body, nim: '002026010002', [key]: value }, token)).statusCode, 400, String(key));
+  }
+  const detail = await call('GET', `/students/${student}`, undefined, token);
+  assert.equal(detail.json().nim, body.nim);
+  const createdAt = detail.json().createdAt;
+  assert.equal((await call('GET', `/students?q=AYU&facultyId=${science}&pageSize=1`, undefined, token)).json().total, 1);
+  assert.equal((await call('GET', '/students?q=%25', undefined, token)).json().total, 0);
+  assert.equal((await call('GET', '/students?q=2601', undefined, token)).json().items[0].nim, body.nim);
+  const updated = await call('PATCH', `/students/${student}`, { revision: 1, name: 'Ayu & Putri Baru' }, token);
+  assert.equal(updated.json().revision, 2);
+  assert.equal(updated.json().createdAt, createdAt);
+  const conflict = await call('PATCH', `/students/${student}`, { revision: 1, name: 'Versi Lama' }, token);
+  assert.equal(conflict.statusCode, 409);
+  assert.equal(conflict.json().code, 'STALE_REVISION');
+});
+
+test('QA-09 sampai QA-12 dan QA-14 — pagination, statistik, snapshot, target latensi', options, async () => {
+  await seedDemo(owner, 999);
+  const page = (await call('GET', '/students?page=2', undefined, token)).json();
+  assert.equal(page.total, 1000);
+  assert.equal(page.items.length, 25);
+  const stats = (await call('GET', '/students/statistics', undefined, token)).json();
+  assert.equal(stats.total, 1000);
+  assert.equal(stats.byGender.reduce((sum: number, row: { count: number }) => sum + row.count, 0), stats.total);
+  assert.equal(stats.byFaculty.reduce((sum: number, row: { count: number }) => sum + row.count, 0), stats.total);
+  const report = (await call('GET', `/reports/students?facultyId=${science}`, undefined, token)).json();
+  assert.equal(report.total, report.rows.length);
+  assert.ok(report.rows.every((entry: { faculty: { id: string } }) => entry.faculty.id === science));
+  assert.ok(report.rows.some((entry: { name: string }) => entry.name === 'Ayu & Putri Baru'));
+  assert.equal((await call('PATCH', `/students/${student}`, { revision: 2, name: 'Ayu revisi' }, token)).statusCode, 200);
+  assert.ok(report.rows.some((entry: { name: string }) => entry.name === 'Ayu & Putri Baru'));
+
+  const address = await app.listen({ host: '127.0.0.1', port: 0 });
+  const durations: number[] = [];
+  for (let batch = 0; batch < 8; batch += 1) {
+    await Promise.all(Array.from({ length: 5 }, async () => {
+      const start = performance.now();
+      const response = await fetch(address + prefix + '/students', { headers: { Authorization: `Bearer ${token}` } });
+      assert.equal(response.status, 200);
+      await response.arrayBuffer();
+      durations.push(performance.now() - start);
+    }));
+  }
+  durations.sort((a, b) => a - b);
+  const p95 = durations[Math.ceil(durations.length * 0.95) - 1];
+  console.log(`QA-14 HTTP lokal, 1.000 mahasiswa, 5 permintaan paralel: p95 ${p95.toFixed(1)} ms`);
+  assert.ok(p95 <= 1000);
+});

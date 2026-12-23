@@ -1,0 +1,162 @@
+import { randomUUID } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import type { Pool } from 'pg';
+import { z } from 'zod';
+
+import { HttpError, isDbError, parse } from './http.ts';
+
+const id = z.uuid();
+const params = z.strictObject({ id });
+const facultyFilter = { facultyId: id.optional() };
+const reportQuery = z.strictObject(facultyFilter);
+const positiveInteger = z.string().regex(/^[0-9]+$/).transform(Number).pipe(z.number().int().min(1));
+const listQuery = z.strictObject({
+  ...facultyFilter,
+  q: z.string().trim().max(120).optional(),
+  sort: z.enum(['name', 'recent']).optional(),
+  page: positiveInteger.pipe(z.number().max(1_000_000)).optional(),
+  pageSize: positiveInteger.pipe(z.number().max(100)).optional(),
+});
+const studentFields = {
+  nim: z.string().trim().regex(/^[0-9]{1,32}$/, 'NIM harus berisi 1–32 digit.'),
+  name: z.string().trim().min(1, 'Isi nama mahasiswa.').refine(
+    (value) => [...value].length <= 120 && !/\p{Cc}/u.test(value), 'Gunakan nama hingga 120 karakter.',
+  ),
+  gender: z.enum(['PRIA', 'WANITA']),
+  facultyId: id,
+};
+const create = z.strictObject(studentFields);
+const update = create.partial().extend({
+  revision: z.number().int().min(1).max(2147483646),
+}).refine((input) => Object.keys(input).length > 1, 'Pilih kolom yang akan dikoreksi.');
+
+const studentColumns = `
+  s.id, s.nim, s.name, s.gender,
+  jsonb_build_object('id', f.id, 'name', f.name) AS faculty,
+  s.created_at AS "createdAt", s.updated_at AS "updatedAt", s.revision
+`;
+const byName = 's.name, s.nim';
+const byRecent = 's.created_at DESC, s.id DESC';
+
+const missingStudent = () => new HttpError(404, 'NOT_FOUND', 'Mahasiswa tidak ditemukan.');
+
+async function facultyById(db: Pool, facultyId: string) {
+  const { rows: [faculty] } = await db.query<{ id: string; name: string }>('SELECT id, name FROM faculties WHERE id = $1', [facultyId]);
+  if (!faculty) throw new HttpError(404, 'NOT_FOUND', 'Fakultas tidak ditemukan.');
+  return faculty;
+}
+
+function mutationError(error: unknown): never {
+  if (isDbError(error, '23505', 'students_nim_key')) {
+    throw new HttpError(409, 'NIM_EXISTS', 'NIM sudah terdaftar.', { nim: ['Cari NIM ini pada daftar mahasiswa.'] });
+  }
+  if (isDbError(error, '23503', 'students_faculty_id_fkey')) {
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Fakultas tidak tersedia.', { facultyId: ['Pilih fakultas yang tersedia.'] });
+  }
+  throw error;
+}
+
+export function registerStudents(app: FastifyInstance, db: Pool) {
+  app.get('/faculties', async () => {
+    const result = await db.query('SELECT id, name FROM faculties ORDER BY name');
+    return result.rows;
+  });
+
+  app.get('/students', async (request) => {
+    const { facultyId, q, sort, page = 1, pageSize = 25 } = parse(listQuery, request.query);
+    if (facultyId) await facultyById(db, facultyId);
+    const order = sort === 'recent' ? byRecent : byName;
+    const { rows: [result] } = await db.query(`
+      WITH filtered AS (
+        SELECT * FROM students
+        WHERE ($1::uuid IS NULL OR faculty_id = $1)
+          AND ($2::text IS NULL OR strpos(lower(name), lower($2)) > 0 OR strpos(nim, $2) > 0)
+      ),
+      page AS (
+        SELECT ${studentColumns} FROM filtered s JOIN faculties f ON f.id = s.faculty_id
+        ORDER BY ${order} LIMIT $3 OFFSET $4
+      )
+      SELECT (SELECT count(*)::int FROM filtered) AS total,
+        COALESCE((SELECT jsonb_agg(p ORDER BY ${sort === 'recent' ? 'p."createdAt" DESC, p.id DESC' : 'p.name, p.nim'}) FROM page p), '[]') AS items
+    `, [facultyId ?? null, q || null, pageSize, (page - 1) * pageSize]);
+    return { ...result, page, pageSize };
+  });
+
+  app.get('/students/statistics', async () => {
+    const { rows: [result] } = await db.query(`
+      SELECT (SELECT count(*)::int FROM students) AS total,
+        (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+          'faculty', jsonb_build_object('id', id, 'name', name), 'count', total
+        ) ORDER BY name), '[]')
+        FROM (SELECT f.id, f.name, count(s.id)::int AS total
+          FROM faculties f LEFT JOIN students s ON s.faculty_id = f.id GROUP BY f.id) fc) AS "byFaculty",
+        (SELECT jsonb_agg(jsonb_build_object('gender', gender, 'count', total) ORDER BY gender)
+        FROM (SELECT g.gender, count(s.id)::int AS total FROM (VALUES ('PRIA'), ('WANITA')) g(gender)
+          LEFT JOIN students s ON s.gender = g.gender GROUP BY g.gender) gc) AS "byGender"
+    `);
+    return result;
+  });
+
+  app.get('/students/:id', async (request) => {
+    const input = parse(params, request.params);
+    const { rows: [student] } = await db.query(
+      `SELECT ${studentColumns} FROM students s JOIN faculties f ON f.id = s.faculty_id WHERE s.id = $1`, [input.id],
+    );
+    if (!student) throw missingStudent();
+    return student;
+  });
+
+  app.post('/students', async (request, reply) => {
+    const input = parse(create, request.body);
+    try {
+      const { rows: [student] } = await db.query(`
+        WITH inserted AS (
+          INSERT INTO students (id, nim, name, gender, faculty_id) VALUES ($1, $2, $3, $4, $5) RETURNING *
+        )
+        SELECT ${studentColumns} FROM inserted s JOIN faculties f ON f.id = s.faculty_id
+      `, [randomUUID(), input.nim, input.name, input.gender, input.facultyId]);
+      return reply.code(201).send(student);
+    } catch (error) {
+      mutationError(error);
+    }
+  });
+
+  app.patch('/students/:id', async (request) => {
+    const { id: studentId } = parse(params, request.params);
+    const input = parse(update, request.body);
+    try {
+      const { rows: [student] } = await db.query(`
+        WITH updated AS (
+          UPDATE students SET nim = COALESCE($3, nim), name = COALESCE($4, name),
+            gender = COALESCE($5, gender), faculty_id = COALESCE($6, faculty_id),
+            revision = revision + 1, updated_at = clock_timestamp()
+          WHERE id = $1 AND revision = $2 RETURNING *
+        )
+        SELECT ${studentColumns} FROM updated s JOIN faculties f ON f.id = s.faculty_id
+      `, [studentId, input.revision, input.nim, input.name, input.gender, input.facultyId]);
+      if (student) return student;
+      const { rowCount } = await db.query('SELECT 1 FROM students WHERE id = $1', [studentId]);
+      if (!rowCount) throw missingStudent();
+      throw new HttpError(409, 'STALE_REVISION', 'Data berubah sejak dibuka. Tinjau data terbaru sebelum menyimpan.');
+    } catch (error) {
+      mutationError(error);
+    }
+  });
+
+  app.get('/reports/students', async (request) => {
+    const { facultyId } = parse(reportQuery, request.query);
+    const { rows: [result] } = await db.query(`
+      SELECT statement_timestamp() AS "generatedAt",
+        (SELECT to_jsonb(f) FROM faculties f WHERE id = $1) AS faculty,
+        count(*)::int AS total,
+        COALESCE(jsonb_agg(jsonb_build_object(
+          'nim', s.nim, 'name', s.name, 'gender', s.gender,
+          'faculty', jsonb_build_object('id', f.id, 'name', f.name)
+        ) ORDER BY s.name, s.nim), '[]') AS rows
+      FROM students s JOIN faculties f ON s.faculty_id = f.id
+      WHERE $1::uuid IS NULL OR f.id = $1
+    `, [facultyId ?? null]);
+    if (facultyId && !result.faculty) throw new HttpError(404, 'NOT_FOUND', 'Fakultas tidak ditemukan.');
+    return result;
+  });
+}

@@ -41,3 +41,11 @@ example
 # generated native folders
 /ios
 /android
+
+# Deployment and generated deliverables
+.env
+.env.*
+!.env.example
+credentials.json
+artifacts/*.apk
+artifacts/*.zip

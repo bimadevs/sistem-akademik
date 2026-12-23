@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "sistem-akademik",
+    "name": "Akademik UBD",
     "slug": "sistem-akademik",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/ubd-icon.png",
     "scheme": "sistemakademik",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -12,12 +12,11 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#FAF7F2",
+        "foregroundImage": "./assets/images/ubd-adaptive.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": true,
+      "package": "app.sistemakademik.ubd"
     },
     "web": {
       "output": "server",
@@ -28,11 +27,17 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#FAF7F2",
+          "image": "./assets/images/ubd-emblem.png",
+          "imageWidth": 96,
+          "dark": {
+            "image": "./assets/images/ubd-emblem.png",
+            "backgroundColor": "#171214"
+          }
         }
-      ]
+      ],
+      "expo-secure-store",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

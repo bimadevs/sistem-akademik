@@ -1,0 +1,82 @@
+name: Build Android demo APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: API base URL reachable by the Android device, including /api/v1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      APP_VARIANT: demo
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Validate demo API URL
+        run: |
+          node <<'JS'
+          const url = new URL(process.env.EXPO_PUBLIC_API_URL);
+          if (!['http:', 'https:'].includes(url.protocol) ||
+              url.pathname.replace(/\/$/, '') !== '/api/v1' ||
+              url.username || url.password || url.search || url.hash) {
+            throw new Error('Provide an HTTP(S) base URL ending in /api/v1 without credentials, a query, or a fragment.');
+          }
+          JS
+
+      - name: Install Android dependencies
+        run: npm ci
+
+      - name: Verify app source
+        run: |
+          npm run lint
+          npx tsc --noEmit
+
+      - name: Install Android SDK packages
+        run: |
+          set +o pipefail
+          yes | sdkmanager --licenses >/dev/null
+          set -o pipefail
+          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+
+      - name: Generate Android project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon --max-workers=2
+
+      - name: Verify and stage APK
+        run: |
+          mkdir -p artifacts
+          cp android/app/build/outputs/apk/release/app-release.apk artifacts/Akademik-UBD-demo.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify artifacts/Akademik-UBD-demo.apk
+          cd artifacts
+          sha256sum Akademik-UBD-demo.apk > Akademik-UBD-demo.apk.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Akademik-UBD-demo
+          path: |
+            artifacts/Akademik-UBD-demo.apk
+            artifacts/Akademik-UBD-demo.apk.sha256
+          if-no-files-found: error
