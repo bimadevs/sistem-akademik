@@ -46,8 +46,10 @@ Usulan teknis backend adalah satu proses Node.js LTS dengan Fastify, driver `pg`
 | Aspek | Development | Production |
 | --- | --- | --- |
 | Aplikasi | Expo Android dengan URL API lokal yang dapat dijangkau perangkat. | Build Android dengan URL API HTTPS. |
-| API | Komputer pengembang. | Host API yang dapat menjangkau PostgreSQL eksternal. |
+| API | Komputer pengembang. | Image Fastify dari GitHub Container Registry. Compose menjalankan API di belakang Caddy yang melayani HTTPS untuk `expo.bimadev.my.id`. |
 | Database | PostgreSQL lokal dan seed data fiktif opsional. | PostgreSQL eksternal, migrasi identik, serta cadangan dan pemulihan teruji. |
+
+Image memuat CLI dan migrasi SQL sehingga server memakai versi yang sama untuk migrasi dan runtime. Pengelola menjalankan migrasi sebagai proses sekali jalan dengan role terpisah. Port Fastify berada di jaringan Compose. Hanya alamat Caddy yang dipercaya untuk meneruskan alamat sumber yang dipakai oleh pembatasan percobaan masuk dan pendaftaran.
 
 Detail transaksi dan data terdapat di [System Design](SYSTEM-DESIGN.md), kontrak HTTP di [OpenAPI](openapi.yaml), dan prosedur rilis di [Operations](OPERATIONS.md).
 

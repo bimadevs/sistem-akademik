@@ -9,7 +9,8 @@ export async function createApp(db: Pool, logging = false) {
   const app = Fastify({
     logger: logging,
     logController: new LogController({ disableRequestLogging: true }),
-    trustProxy: process.env.TRUST_LOOPBACK_PROXY === '1' ? 'loopback' : false,
+    trustProxy: process.env.TRUST_PROXY_ADDRESS ||
+      (process.env.TRUST_LOOPBACK_PROXY === '1' ? 'loopback' : false),
     bodyLimit: 16 * 1024,
   });
   app.addHook('onRequest', async (_request, reply) => {

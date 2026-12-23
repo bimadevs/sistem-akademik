@@ -1,0 +1,94 @@
+name: Build and publish API image
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'server/**'
+      - 'deploy/**'
+      - .github/workflows/api-image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: api-image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}-api
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push commit image
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./server
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test published image
+        env:
+          API_IMAGE: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+        run: |
+          trap 'docker logs academic-db; docker logs academic-api' ERR
+          cert_dir="$(mktemp -d)"
+          openssl req -x509 -newkey rsa:2048 -noenc -days 1 \
+            -subj /CN=academic-db -addext subjectAltName=DNS:academic-db \
+            -keyout "${cert_dir}/server.key" -out "${cert_dir}/server.crt"
+          export DATABASE_CA_CERT="$(cat "${cert_dir}/server.crt")"
+
+          docker network create academic-smoke
+          docker run --detach --name academic-db --network academic-smoke \
+            --env POSTGRES_PASSWORD=ci-only-password --env POSTGRES_DB=academic_ci \
+            --volume "${cert_dir}:/tls:ro" postgres:18 sh -ec '
+              install -o postgres -g postgres -m 600 /tls/server.key /tls/server.crt /tmp/
+              exec docker-entrypoint.sh postgres -c ssl=on \
+                -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key
+            '
+          timeout 60 bash -c 'until docker exec academic-db pg_isready -h 127.0.0.1 -U postgres -d academic_ci; do sleep 1; done'
+
+          db_url=postgresql://postgres:ci-only-password@academic-db:5432/academic_ci
+          docker run --rm --network academic-smoke --env DATABASE_CA_CERT \
+            --env "MIGRATION_DATABASE_URL=${db_url}" "${API_IMAGE}" node src/operations.ts migrate
+          docker run --detach --name academic-api --network academic-smoke \
+            --env DATABASE_CA_CERT --env "DATABASE_URL=${db_url}" \
+            --publish 127.0.0.1::3001 "${API_IMAGE}"
+          address="$(docker port academic-api 3001/tcp)"
+          status="$(curl --silent --show-error --retry 10 --retry-connrefused \
+            --max-time 5 --output /dev/null --write-out '%{http_code}' "http://${address}/api/v1/health/ready")"
+          test "${status}" = 204
+
+      - name: Promote verified image to latest
+        if: github.ref == 'refs/heads/master'
+        env:
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+        run: docker buildx imagetools create --tag "${IMAGE}:latest" "${IMAGE}@${IMAGE_DIGEST}"

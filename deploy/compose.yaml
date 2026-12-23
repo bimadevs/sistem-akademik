@@ -1,0 +1,50 @@
+name: sistem-akademik
+
+services:
+  api:
+    image: ${API_IMAGE:-ghcr.io/bimadevs/sistem-akademik-api:latest}
+    restart: unless-stopped
+    env_file: .env.api
+    environment:
+      TRUST_PROXY_ADDRESS: &caddy_ip '172.31.253.2'
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/api/v1/health/ready').then(({ status }) => { if (status !== 204) process.exitCode = 1; })"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - edge
+
+  migrate:
+    image: ${API_IMAGE:-ghcr.io/bimadevs/sistem-akademik-api:latest}
+    profiles: [migration]
+    env_file: .env.migrate
+    command: [node, src/operations.ts, migrate]
+
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      edge:
+        ipv4_address: *caddy_ip
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.31.253.0/28
+
+volumes:
+  caddy_data:
+  caddy_config:
