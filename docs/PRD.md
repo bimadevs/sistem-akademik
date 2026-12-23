@@ -14,7 +14,7 @@ Rilis berhasil jika petugas dapat mendaftar dari undangan, mencatat mahasiswa, m
 | Aktor | Tujuan dan akses |
 | --- | --- |
 | Calon petugas | Mendaftar dengan kode undangan valid dan masuk setelah akun aktif. |
-| Petugas | Membaca dan mengoreksi data mahasiswa di seluruh fakultas, melihat kartu, riwayat dan statistik, serta membuat laporan. |
+| Petugas | Menambahkan fakultas, membaca dan mengoreksi data mahasiswa di seluruh fakultas, melihat kartu, riwayat dan statistik, serta membuat laporan. |
 | Pengelola teknis | Menjalankan migrasi, mengisi daftar fakultas, dan membuat undangan melalui perintah backend. |
 | Dosen | Menerima laporan atau menyaksikan demo dengan data fiktif. |
 
@@ -27,7 +27,7 @@ Rilis berhasil jika petugas dapat mendaftar dari undangan, mencatat mahasiswa, m
 | FR-03 | Beranda dan navigasi | Identitas UBD, file GIF, enam pintasan aktif, dan tiga tab bawah. |
 | FR-04 | Daftar dan pencarian | Nama dan NIM tampil. Pencarian menerima nama atau NIM. |
 | FR-05 | Tambah dan koreksi | NIM, nama, jenis kelamin, dan fakultas disimpan. NIM ganda ditolak. |
-| FR-06 | Pintasan Fakultas | Pemilihan fakultas membuka daftar mahasiswa yang sesuai. |
+| FR-06 | Pintasan Fakultas | Petugas dapat menambahkan fakultas dan membuka daftar mahasiswa yang sesuai dengan fakultas yang dipilih. Fakultas baru tersedia di pemilih formulir dan laporan. |
 | FR-07 | Kartu Mahasiswa | Petugas memilih mahasiswa untuk melihat kartu berisi nama, NIM, dan fakultas. |
 | FR-08 | Riwayat Pendataan | Daftar diurutkan dari waktu pencatatan terbaru dan tiap baris dapat dibuka. |
 | FR-09 | Statistik | Tampil jumlah keseluruhan dan rincian menurut fakultas serta jenis kelamin. |

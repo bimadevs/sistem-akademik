@@ -158,3 +158,30 @@ test('QA-09 sampai QA-12 dan QA-14 — pagination, statistik, snapshot, target l
   console.log(`QA-14 HTTP lokal, 1.000 mahasiswa, 5 permintaan paralel: p95 ${p95.toFixed(1)} ms`);
   assert.ok(p95 <= 1000);
 });
+
+test('QA-17 — penambahan fakultas, nama ganda, dan pilihan mahasiswa', options, async () => {
+  const name = 'Fakultas Seni & Desain';
+  assert.equal((await call('POST', '/faculties', { name })).statusCode, 401);
+  for (const invalidName of ['   ', 'x'.repeat(121), 'Seni\nDesain']) {
+    const rejected = await call('POST', '/faculties', { name: invalidName }, token);
+    assert.equal(rejected.statusCode, 400);
+    assert.ok(rejected.json().fieldErrors.name.length);
+  }
+
+  const results = await Promise.all([
+    call('POST', '/faculties', { name: `  ${name}  ` }, token),
+    call('POST', '/faculties', { name }, token),
+  ]);
+  assert.deepEqual(results.map((result) => result.statusCode).sort(), [201, 409]);
+  const faculty = results.find((result) => result.statusCode === 201)!.json();
+  assert.equal(faculty.name, name);
+  assert.equal(results.find((result) => result.statusCode === 409)!.json().code, 'FACULTY_EXISTS');
+  const faculties = (await call('GET', '/faculties', undefined, token)).json();
+  assert.deepEqual(faculties.filter((item: { name: string }) => item.name === name), [faculty]);
+
+  const record = await call('POST', '/students', {
+    nim: '002026019999', name: 'Mahasiswa fakultas baru', gender: 'WANITA', facultyId: faculty.id,
+  }, token);
+  assert.equal(record.statusCode, 201);
+  assert.deepEqual(record.json().faculty, faculty);
+});

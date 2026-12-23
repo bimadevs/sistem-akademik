@@ -1,5 +1,5 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router, useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useRef, useState, useEffect } from 'react';
 import { Alert, FlatList, Pressable, View } from 'react-native';
@@ -11,10 +11,11 @@ import { ApiError, describe, genderLabel, type Faculty, type Gender, type Studen
 import { useSession } from '@/lib/session';
 
 const date = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' });
+const facultiesKey = ['faculties'] as const;
 
 export function useFaculties() {
   const { api } = useSession();
-  return useQuery({ queryKey: ['faculties'], queryFn: ({ signal }) => api<Faculty[]>('/faculties', { signal }) });
+  return useQuery({ queryKey: facultiesKey, queryFn: ({ signal }) => api<Faculty[]>('/faculties', { signal }) });
 }
 
 function useStudent(id: string) {
@@ -105,11 +106,40 @@ export function StudentList({ select = false }: { select?: boolean }) {
 }
 
 export function Faculties() {
+  const { api } = useSession();
+  const client = useQueryClient();
   const result = useFaculties();
   const palette = usePalette();
+  const [name, setName] = useState<string>();
+  const create = useMutation({
+    mutationFn: (facultyName: string) => api<Faculty>('/faculties', { method: 'POST', body: { name: facultyName } }),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: facultiesKey }),
+        client.invalidateQueries({ queryKey: ['statistics'] }),
+      ]);
+      setName(undefined);
+    },
+  });
+  const nameError = create.error instanceof ApiError ? create.error.fields.name?.[0] : undefined;
   return (
-    <Screen>
+    <Screen keyboard>
       <Heading back>Fakultas</Heading>
+      {name === undefined ? (
+        <Button variant="tonal" icon="add" label="Tambah fakultas" onPress={() => { create.reset(); setName(''); }} />
+      ) : (
+        <View style={{ gap: 12 }}>
+          <Field label="Nama fakultas" value={name} error={nameError} editable={!create.isPending}
+            autoCapitalize="words" onChangeText={(value) => {
+              if (create.isError) create.reset();
+              setName(value);
+            }} />
+          {create.isError && !nameError && <Message text={describe(create.error)} error />}
+          <Button label="Simpan fakultas" icon="save" busy={create.isPending} disabled={!name.trim()}
+            onPress={() => create.mutate(name.trim())} />
+          <Button label="Batal" variant="outline" disabled={create.isPending} onPress={() => setName(undefined)} />
+        </View>
+      )}
       {result.isPending ? <Loading /> : result.isError ? <Message text={describe(result.error)} error
         action={<Button label="Coba lagi" variant="outline" onPress={() => void result.refetch()} />} /> :
         result.data.length === 0 ? <Message text="Belum ada fakultas yang tersedia." /> :
@@ -164,7 +194,6 @@ function initialDraft(student?: Student): Draft {
 
 export function StudentEditor({ student }: { student?: Student }) {
   const { api, state } = useSession();
-  const navigation = useNavigation();
   const client = useQueryClient();
   const faculties = useFaculties();
   const [draft, setDraft] = useState(() => initialDraft(student));
@@ -176,10 +205,13 @@ export function StudentEditor({ student }: { student?: Student }) {
   const inFlight = useRef(false);
 
   const dirty = Object.entries(draft).some(([key, value]) => initialDraft(baseline)[key as keyof Draft] !== value);
-  usePreventRemove(state === 'member' && !savedId && dirty, ({ data }) => {
+  usePreventRemove(state === 'member' && !savedId && dirty, ({ repeat }) => {
     Alert.alert('Buang perubahan?', 'Data pada formulir belum tersimpan.', [
       { text: 'Kembali ke formulir', style: 'cancel' },
-      { text: 'Buang', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+      { text: 'Buang', style: 'destructive', onPress: () => {
+        setDraft(initialDraft(baseline));
+        repeat();
+      } },
     ]);
   });
   useEffect(() => {

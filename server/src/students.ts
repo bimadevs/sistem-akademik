@@ -26,6 +26,11 @@ const studentFields = {
   facultyId: id,
 };
 const create = z.strictObject(studentFields);
+const createFaculty = z.strictObject({
+  name: z.string().trim().min(1, 'Isi nama fakultas.').refine(
+    (value) => [...value].length <= 120 && !/\p{Cc}/u.test(value), 'Gunakan nama fakultas hingga 120 karakter tanpa karakter kontrol.',
+  ),
+});
 const update = create.partial().extend({
   revision: z.number().int().min(1).max(2147483646),
 }).refine((input) => Object.keys(input).length > 1, 'Pilih kolom yang akan dikoreksi.');
@@ -60,6 +65,17 @@ export function registerStudents(app: FastifyInstance, db: Pool) {
   app.get('/faculties', async () => {
     const result = await db.query('SELECT id, name FROM faculties ORDER BY name');
     return result.rows;
+  });
+  app.post('/faculties', async (request, reply) => {
+    const { name } = parse(createFaculty, request.body);
+    const { rows: [faculty] } = await db.query<{ id: string; name: string }>(
+      'INSERT INTO faculties (id, name) VALUES ($1, $2) ON CONFLICT (name) DO NOTHING RETURNING id, name',
+      [randomUUID(), name],
+    );
+    if (!faculty) {
+      throw new HttpError(409, 'FACULTY_EXISTS', 'Nama fakultas sudah terdaftar.', { name: ['Gunakan nama fakultas yang berbeda.'] });
+    }
+    return reply.code(201).send(faculty);
   });
 
   app.get('/students', async (request) => {

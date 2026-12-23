@@ -1,6 +1,6 @@
 # Administrasi Akademik
 
-Konteks ini mencakup pendataan mahasiswa Universitas Buddhi Dharma oleh petugas internal dan penyiapan laporan untuk dicetak serta diserahkan. Pengelola teknis menyiapkan fakultas dan memberi calon petugas akses awal.
+Konteks ini mencakup pendataan mahasiswa Universitas Buddhi Dharma oleh petugas internal dan penyiapan laporan untuk dicetak serta diserahkan. Pengelola teknis menyiapkan fakultas awal dan memberi calon petugas akses. Petugas dapat menambahkan fakultas dari aplikasi.
 
 ## Bahasa domain
 
@@ -16,7 +16,7 @@ Nomor identitas akademik mahasiswa yang ditampilkan bersama namanya pada daftar 
 Unit akademik universitas yang menjadi bagian dari data mahasiswa.
 
 **Petugas**  
-Pengguna internal yang diberi akses untuk mendata mahasiswa dan menyiapkan laporan.
+Pengguna internal yang diberi akses untuk menambahkan fakultas, mendata mahasiswa, dan menyiapkan laporan.
 
 **Undangan Petugas**  
 Izin pendaftaran yang diberikan kepada calon petugas agar dapat membuat akun internal.

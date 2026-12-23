@@ -106,7 +106,15 @@ jobs:
             body: JSON.stringify({ username: 'petugas.ci', password: 'ci-fixture-password' }),
           });
           assert.equal(response.status, 200);
-          assert.ok((await response.json()).token);
+          const { token } = await response.json();
+          assert.ok(token);
+          const faculty = await fetch(`http://127.0.0.1:${process.env.API_HOST_PORT}/api/v1/faculties`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ name: 'Fakultas Uji Integrasi' }),
+          });
+          assert.equal(faculty.status, 201);
+          assert.equal((await faculty.json()).name, 'Fakultas Uji Integrasi');
           JS
 
       - name: Test compatibility with external PostgreSQL TLS

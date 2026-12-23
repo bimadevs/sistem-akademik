@@ -24,6 +24,7 @@ Android menormalkan kolom teks sebelum mengirim nilai sesuai kontrak. Backend me
 | Nama mahasiswa | Pangkas spasi tepi, pertahankan spasi internal dan karakter Unicode, dan terima 1–120 karakter setelah normalisasi. Tolak karakter kontrol. |
 | Jenis kelamin | `PRIA` dan `WANITA` di API. Label Indonesia `Pria` dan `Wanita` di Android. |
 | Fakultas | ID harus merujuk pada fakultas yang ada. Field ini wajib pada pembuatan mahasiswa. |
+| Nama fakultas | Pangkas spasi tepi. Terima 1–120 karakter dan tolak karakter kontrol. Gunakan batasan unik nama PostgreSQL untuk menolak nama yang sama, termasuk permintaan bersamaan. |
 | Nama pengguna | Pangkas spasi tepi, ubah ke huruf kecil, dan terima 3–32 karakter `a–z`, `0–9`, `.`, `_`, atau `-`. |
 | Kata sandi pendaftaran | Terima 12–128 karakter. Pertahankan spasi. Gunakan transport aman di production. |
 | Kode undangan | Pangkas spasi tepi. Bandingkan representasi digest dan tolak kode invalid, kedaluwarsa, atau terpakai dengan pesan yang sama. |
@@ -53,6 +54,8 @@ sequenceDiagram
 - Batasi percobaan masuk dan pendaftaran per alamat sumber serta nama pengguna pada jendela waktu singkat. HTTP `429` menyertakan `Retry-After`. Respons masuk menggunakan pesan yang sama untuk akun tidak ditemukan dan kata sandi salah.
 
 ## Pembacaan, penyimpanan, dan koreksi
+
+Petugas dengan sesi aktif menambahkan fakultas melalui `POST /faculties`. Server membuat UUID dan mengembalikan fakultas baru. Nama yang sudah terdaftar mendapat `409 FACULTY_EXISTS`. Android memuat ulang data fakultas setelah berhasil dan menyegarkan statistik.
 
 1. Daftar menampilkan 25 baris per halaman secara baku, maksimal 100. Filter `facultyId` dan pencarian `q` dapat dipakai bersama. Pencarian nama tidak membedakan kapitalisasi. Pencarian NIM mencari substring literal. Perlakukan wildcard pengguna sebagai teks. Perubahan filter kembali ke halaman pertama.
 2. Urutan baku nama lalu NIM. `sort=recent` memakai `created_at DESC, id DESC`. Hasil Riwayat merupakan urutan entri baru. Koreksi mengubah `updated_at` tanpa mengubah waktu pencatatan.

@@ -1,4 +1,4 @@
-import { BottomSheet, Host } from '@expo/ui';
+import { BottomSheet, Host, RNHostView } from '@expo/ui';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { AppIcon, Copy } from './ui';
@@ -52,12 +52,14 @@ export function Select({ label, options, value, onChange, error, disabled }: {
       {error && <Copy kind="caption" tone="error">{error}</Copy>}
       <Host matchContents>
         <BottomSheet isPresented={open} onDismiss={() => setOpen(false)}>
-          <View style={{ backgroundColor: palette.surface, padding: 20, gap: 16 }}>
-            <Copy kind="heading">{label}</Copy>
-            <ScrollView style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled">
-              <Choices options={options} value={value} onChange={(next) => { onChange(next); setOpen(false); }} />
-            </ScrollView>
-          </View>
+          <RNHostView matchContents>
+            <View style={{ backgroundColor: palette.surface, padding: 20, gap: 16 }}>
+              <Copy kind="heading">{label}</Copy>
+              <ScrollView style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+                <Choices options={options} value={value} onChange={(next) => { onChange(next); setOpen(false); }} />
+              </ScrollView>
+            </View>
+          </RNHostView>
         </BottomSheet>
       </Host>
     </View>

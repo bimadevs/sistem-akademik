@@ -100,6 +100,24 @@ paths:
                 items: {$ref: '#/components/schemas/Faculty'}
         '401': {$ref: '#/components/responses/Error'}
         default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createFaculty
+      summary: Tambahkan fakultas sebagai petugas dengan sesi aktif
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FacultyCreate'}
+      responses:
+        '201':
+          description: Fakultas berhasil dibuat
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Faculty'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
   /students:
     get:
       operationId: listStudents
@@ -297,6 +315,12 @@ components:
       properties:
         id: {$ref: '#/components/schemas/Id'}
         name: {type: string, minLength: 1, maxLength: 120}
+    FacultyCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
     Student:
       type: object
       required: [id, nim, name, gender, faculty, createdAt, updatedAt, revision]
@@ -342,6 +366,7 @@ components:
             - UNAUTHENTICATED
             - NOT_FOUND
             - USERNAME_EXISTS
+            - FACULTY_EXISTS
             - NIM_EXISTS
             - STALE_REVISION
             - RATE_LIMITED

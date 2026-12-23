@@ -24,6 +24,8 @@ Jalankan pengujian integrasi pada PostgreSQL lokal dengan migrasi yang sama sepe
 | QA-14 | NFR-04 | Jalankan beban baca sesuai profil PRD, catat p95, dan periksa respons daftar serta konfigurasi indeks. |
 | QA-15 | NFR-05 | Putuskan jaringan saat membuka daftar, menyimpan, atau membuat laporan. Cuplikan yang sudah dimuat atau isian bertahan sesuai layar. Verifikasi keadaan kosong terpisah, serta prosedur memeriksa simpan yang statusnya belum diketahui. |
 | QA-16 | FR-11 | Uji stack Docker dari volume kosong. Verifikasi migrasi otomatis, readiness `204`, akun pertama, dan login melalui port loopback pilihan setelah database dibuat ulang dengan volume yang sama. Pastikan PostgreSQL tidak mempublikasikan port dan Compose dapat dimulai tanpa token tunnel. Uji TLS untuk konfigurasi database eksternal dan pemulihan cadangan di lingkungan uji. Setelah deployment, uji HTTPS dan login Android melalui tunnel. |
+| QA-17 | FR-05, FR-06, NFR-01, NFR-02 | Pilih fakultas dari satu opsi dan beberapa opsi di Tambah dan Ubah mahasiswa. Buat fakultas melalui layar Fakultas, lalu pilih fakultas baru di formulir dan simpan mahasiswa. Verifikasi API menolak akses tanpa sesi, nama kosong, dan satu dari dua permintaan serentak dengan nama sama. |
+| QA-18 | FR-05, NFR-05 | Ubah formulir mahasiswa lalu uji tombol Kembali di aplikasi dan Back Android. Pilih Kembali ke formulir dan periksa isian. Ulangi dan pilih Buang. Layar sebelumnya harus terbuka setelah satu konfirmasi dan tanpa menyimpan draf. Formulir kosong dapat ditutup langsung. |
 
 ## Bukti penerimaan
 
