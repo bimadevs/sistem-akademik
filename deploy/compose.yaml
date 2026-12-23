@@ -1,43 +1,69 @@
 name: sistem-akademik
 
 services:
-  api:
-    image: ${API_IMAGE:-ghcr.io/bimadevs/sistem-akademik-api:latest}
+  db:
+    image: ${POSTGRES_IMAGE:-ghcr.io/bimadevs/sistem-akademik-db:latest}
     restart: unless-stopped
-    env_file: .env.api
+    network_mode: none
     environment:
-      TRUST_PROXY_ADDRESS: &caddy_ip '172.31.253.2'
+      POSTGRES_DB: ubd_academic
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di .env}
+      POSTGRES_INITDB_ARGS: --auth=scram-sha-256
+      MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:?Isi MIGRATOR_PASSWORD di .env}
+      RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?Isi RUNTIME_PASSWORD di .env}
+    command: [postgres, -c, 'listen_addresses=']
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - postgres_socket:/var/run/postgresql
     healthcheck:
-      test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/api/v1/health/ready').then(({ status }) => { if (status !== 204) process.exitCode = 1; })"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 5s
-    networks:
-      - edge
+      test: [CMD-SHELL, 'test "$$(cat /proc/1/comm)" = postgres && pg_isready -U postgres -d ubd_academic']
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
   migrate:
     image: ${API_IMAGE:-ghcr.io/bimadevs/sistem-akademik-api:latest}
-    profiles: [migration]
-    env_file: .env.migrate
-    command: [node, src/operations.ts, migrate]
+    network_mode: none
+    environment:
+      MIGRATION_DATABASE_URL: 'socket://ubd_academic_migrator:${MIGRATOR_PASSWORD}@localhost/var/run/postgresql?db=ubd_academic'
+    command: [node, src/operations.ts, migrate, deployment/grant-runtime.sql]
+    volumes:
+      - postgres_socket:/var/run/postgresql
+    depends_on:
+      db:
+        condition: service_healthy
 
-  caddy:
-    image: caddy:2.11-alpine
+  api:
+    image: ${API_IMAGE:-ghcr.io/bimadevs/sistem-akademik-api:latest}
     restart: unless-stopped
+    environment:
+      DATABASE_URL: 'socket://ubd_academic_runtime:${RUNTIME_PASSWORD}@localhost/var/run/postgresql?db=ubd_academic'
+      TRUST_PROXY_ADDRESS: &tunnel_ip '172.31.253.2'
+    volumes:
+      - postgres_socket:/var/run/postgresql
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/api/v1/health/ready').then(({ status }) => { if (status !== 204) process.exitCode = 1; })"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - edge
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: [tunnel, --no-autoupdate, run]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Isi TUNNEL_TOKEN di .env}
     depends_on:
       api:
         condition: service_healthy
-    ports:
-      - '80:80'
-      - '443:443'
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
     networks:
       edge:
-        ipv4_address: *caddy_ip
+        ipv4_address: *tunnel_ip
 
 networks:
   edge:
@@ -46,5 +72,5 @@ networks:
         - subnet: 172.31.253.0/28
 
 volumes:
-  caddy_data:
-  caddy_config:
+  postgres_data:
+  postgres_socket:

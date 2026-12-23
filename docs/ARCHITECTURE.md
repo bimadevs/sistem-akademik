@@ -37,7 +37,7 @@ Usulan teknis backend adalah satu proses Node.js LTS dengan Fastify, driver `pg`
 
 1. Backend memvalidasi input perangkat dan memeriksa sesi pada setiap rute privat. Proteksi rute pada Android mengatur navigasi.
 2. Perangkat menyimpan token sesi di penyimpanan aman. Backend menyimpan digest token dan hash kata sandi Argon2id melalui pustaka terpelihara. Log menghindari token, undangan, kata sandi, hash, dan data mahasiswa.
-3. Android mengakses API melalui HTTPS di production. Backend menghubungi PostgreSQL eksternal dengan verifikasi TLS. Rahasia koneksi berada pada server.
+3. Android mengakses API melalui HTTPS. PostgreSQL bawaan Compose memakai soket Unix bersama API dan migrasi, dengan autentikasi password. Koneksi TCP production ke PostgreSQL eksternal memakai TLS terverifikasi. Rahasia koneksi berada pada server.
 4. Query memakai parameter terikat. Batasan dan transaksi PostgreSQL menjaga keunikan pada permintaan simultan. Revisi mahasiswa mencegah koreksi dari layar lama menimpa perubahan lebih baru.
 5. PDF dibentuk di cache lokal untuk cetak atau berbagi melalui Android. Setelah file disimpan atau dibagikan, salinan di tujuan berada dalam kendali petugas atau penerima.
 
@@ -46,10 +46,10 @@ Usulan teknis backend adalah satu proses Node.js LTS dengan Fastify, driver `pg`
 | Aspek | Development | Production |
 | --- | --- | --- |
 | Aplikasi | Expo Android dengan URL API lokal yang dapat dijangkau perangkat. | Build Android dengan URL API HTTPS. |
-| API | Komputer pengembang. | Image Fastify dari GitHub Container Registry. Compose menjalankan API di belakang Caddy yang melayani HTTPS untuk `expo.bimadev.my.id`. |
-| Database | PostgreSQL lokal dan seed data fiktif opsional. | PostgreSQL eksternal, migrasi identik, serta cadangan dan pemulihan teruji. |
+| API | Komputer pengembang. | Image Fastify dari GitHub Container Registry. Cloudflare Tunnel meneruskan HTTPS `expo.bimadev.my.id` ke API di jaringan privat Compose. |
+| Database | PostgreSQL lokal dan seed data fiktif opsional. | PostgreSQL 18 di Compose dengan volume persisten. Opsi database eksternal memakai migrasi yang sama. |
 
-Image memuat CLI dan migrasi SQL sehingga server memakai versi yang sama untuk migrasi dan runtime. Pengelola menjalankan migrasi sebagai proses sekali jalan dengan role terpisah. Port Fastify berada di jaringan Compose. Hanya alamat Caddy yang dipercaya untuk meneruskan alamat sumber yang dipakai oleh pembatasan percobaan masuk dan pendaftaran.
+Image memuat CLI dan migrasi SQL sehingga Compose memakai versi yang sama untuk migrasi dan runtime. API menunggu proses migrasi satu kali dengan role terpisah. PostgreSQL dan Fastify tidak mempublikasikan port ke host. Hanya alamat kontainer `cloudflared` yang dipercaya meneruskan alamat sumber untuk pembatasan percobaan masuk dan pendaftaran.
 
 Detail transaksi dan data terdapat di [System Design](SYSTEM-DESIGN.md), kontrak HTTP di [OpenAPI](openapi.yaml), dan prosedur rilis di [Operations](OPERATIONS.md).
 

@@ -32,7 +32,7 @@ Rilis berhasil jika petugas dapat mendaftar dari undangan, mencatat mahasiswa, m
 | FR-08 | Riwayat Pendataan | Daftar diurutkan dari waktu pencatatan terbaru dan tiap baris dapat dibuka. |
 | FR-09 | Statistik | Tampil jumlah keseluruhan dan rincian menurut fakultas serta jenis kelamin. |
 | FR-10 | Laporan | Petugas memilih semua fakultas atau satu fakultas. Pratinjau dan PDF A4 memakai pilihan yang sama. |
-| FR-11 | Lingkungan database | PostgreSQL lokal melayani development. Production memakai PostgreSQL eksternal melalui backend. |
+| FR-11 | Lingkungan database | Development memakai PostgreSQL lokal. Deployment server menyediakan PostgreSQL persisten dan API dalam satu stack Docker, dengan akses Android melalui Cloudflare Tunnel. Backend juga mendukung PostgreSQL eksternal melalui TLS. |
 
 Cakupan akademik rilis pertama adalah pendataan mahasiswa dan pelaporan. Kartu merupakan tampilan referensi bagi petugas. Jadwal, nilai, prestasi, dan pembayaran berada di luar cakupan.
 

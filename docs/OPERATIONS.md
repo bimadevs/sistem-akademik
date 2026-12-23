@@ -14,70 +14,79 @@
 | `MIGRATION_DATABASE_URL` | Proses migrasi | Koneksi dengan izin perubahan skema yang dipakai saat deployment. |
 | `DATABASE_CA_CERT` | Runtime dan migrasi | Sertifikat CA bila penyedia PostgreSQL memakai CA yang tidak ada dalam daftar tepercaya Node.js. |
 
-## Deploy API dengan Docker
+## Deploy dengan Docker dan Cloudflare Tunnel
 
-Workflow [Build and publish API image](../.github/workflows/api-image.yml) membangun image Linux AMD64 dan ARM64 saat backend atau konfigurasi deployment berubah di `master`. Setiap build dipublikasikan ke `ghcr.io/bimadevs/sistem-akademik-api` dengan tag `sha-<commit SHA lengkap>`. Build `master` yang lolos smoke test juga mendapat tag `latest`. Sebagai pengelola, gunakan tag commit yang sama untuk migrasi dan runtime agar versi deployment dapat dicatat dan dikembalikan.
+Server memerlukan **Docker Engine**, plugin **Docker Compose**, `openssl`, dan koneksi internet. Login ke akun Cloudflare yang mengelola DNS `bimadev.my.id`. Compose menjalankan API, PostgreSQL, migrasi otomatis, dan konektor Cloudflare. Data tetap tersimpan di volume PostgreSQL saat kontainer diperbarui. Stack ini tidak membutuhkan port masuk yang dibuka untuk API atau PostgreSQL.
 
-### Siapkan server dan PostgreSQL
+### 1. Buat tunnel di Cloudflare
 
-1. Arahkan DNS `expo.bimadev.my.id` ke alamat publik host Docker. Gunakan record A dan record AAAA hanya jika IPv6 pada host dapat dijangkau. Port TCP 80 dan 443 harus tersedia untuk Caddy dan dapat diakses dari internet agar sertifikat otomatis terbit dan diperbarui. Jika memakai Cloudflare, gunakan mode DNS only untuk susunan dengan Caddy sebagai reverse proxy yang menerima koneksi pertama.
-2. Siapkan PostgreSQL 18 eksternal dengan TLS. Izinkan trafik PostgreSQL dari host Docker dan gunakan hostname yang cocok dengan sertifikat penyedia. Buat database dan role terpisah untuk migrasi dan runtime. Contoh provisioning awal berikut dijalankan melalui `psql` oleh admin database. `\password` meminta sandi tanpa menuliskannya ke skrip SQL.
+1. Buka **Cloudflare Dashboard → Networking → Tunnels**. Buat tunnel **Cloudflared** dengan nama `akademik-ubd`. Tunnel khusus ini bisa berjalan berdampingan dengan tunnel server yang sudah ada.
+2. Pada layar pemasangan connector, pilih **Docker**. Salin **token setelah `--token`**. Simpan secara privat. Compose akan menjalankan perintah Docker untuk Anda.
+3. Di tab **Routes**, pilih **Add route → Published application**. Isi subdomain `expo`, domain `bimadev.my.id`, tipe **HTTP**, dan alamat layanan `api:3001`. Alamat lengkap origin adalah **`http://api:3001`**. Simpan rute. Cloudflare akan menyiapkan DNS untuk hostname itu. Jika ada record lama untuk `expo`, periksa tujuannya sebelum menggantinya.
+4. Aplikasi Android memakai layar login sendiri. Hindari menambahkan interstitial login Cloudflare Access atau challenge browser pada rute API ini karena aplikasi mengharapkan respons JSON.
 
-   ```sql
-   CREATE ROLE ubd_academic_migrator LOGIN;
-   CREATE ROLE ubd_academic_runtime LOGIN;
-   \password ubd_academic_migrator
-   \password ubd_academic_runtime
-   CREATE DATABASE ubd_academic OWNER ubd_academic_migrator;
-   REVOKE CONNECT ON DATABASE ubd_academic FROM PUBLIC;
-   GRANT CONNECT ON DATABASE ubd_academic TO ubd_academic_runtime;
-   \connect ubd_academic
-   GRANT USAGE ON SCHEMA public TO ubd_academic_runtime;
-   ```
+[Dashboard Cloudflare Tunnels](https://dash.cloudflare.com/?to=/:account/tunnels) · [Panduan Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/)
 
-3. Salin isi direktori [deploy](../deploy/) ke host. Jalankan perintah berikut dari direktori tersebut, lalu isi URL PostgreSQL pada kedua file dengan role masing-masing. Encode karakter khusus pada username dan sandi untuk URL. Jika penyedia memberi CA privat, isi `DATABASE_CA_CERT` di kedua file dengan PEM dalam satu baris berisi pemisah literal `\n`, sesuai contoh.
+### 2. Siapkan satu folder di server
 
-   ```sh
-   install -m 600 api.env.example .env.api
-   install -m 600 migrate.env.example .env.migrate
-   docker login ghcr.io --username NAMA_AKUN_GITHUB
-   ```
-
-   Untuk image privat, gunakan personal access token (classic) dengan `read:packages` dari akun yang punya akses baca ke paket. Isi token saat Docker meminta password.
-
-### Pull, migrasi, dan jalankan
-
-Untuk memakai tag tertentu, isi `API_IMAGE=ghcr.io/bimadevs/sistem-akademik-api:sha-<commit SHA lengkap>` di file `.env` deployment sebelum menjalankan Compose. Tanpa pengaturan ini, Compose menggunakan `latest`. Ambil cadangan sebelum migrasi database yang telah berisi data.
+Unduh [compose.yaml](https://github.com/bimadevs/sistem-akademik/blob/master/deploy/compose.yaml) melalui tombol **Raw** atau **Download raw file** dari akun yang bisa mengakses repo. Salin file tersebut ke folder, misalnya `~/sistem-akademik`. Jalankan perintah berikut **dari folder yang berisi `compose.yaml`** untuk membuat tiga password database acak. Perintah ini menolak menimpa `.env` yang sudah ada.
 
 ```sh
-docker compose pull api caddy
-docker compose run --rm --no-deps --pull never migrate
+(
+  set -eC
+  umask 077
+  {
+    for name in POSTGRES_PASSWORD MIGRATOR_PASSWORD RUNTIME_PASSWORD; do
+      secret=$(openssl rand -hex 24)
+      printf '%s=%s\n' "$name" "$secret"
+    done
+    printf 'TUNNEL_TOKEN=GANTI_DENGAN_TOKEN_CLOUDFLARE\n'
+  } > .env
+)
+nano .env
 ```
 
-Pada provisioning awal, setelah tabel terbentuk, jalankan grant berikut sebagai pemilik database atau admin. Saat migrasi mendatang membuat tabel baru, terapkan grant yang dibutuhkan oleh versi tersebut.
+Ganti `GANTI_DENGAN_TOKEN_CLOUDFLARE` dengan token dari langkah 1. Di `nano`, tekan **Ctrl+O**, **Enter**, lalu **Ctrl+X**. Simpan salinan aman file `.env`. PostgreSQL menggunakan password tersebut saat volume pertama kali dibuat, sehingga mengganti isinya saja setelah deploy dapat membuat API kehilangan akses.
 
-```sql
-GRANT SELECT ON TABLE public.faculties TO ubd_academic_runtime;
-GRANT SELECT, INSERT, UPDATE ON TABLE public.students, public.staff_accounts,
-  public.staff_invitations, public.staff_sessions TO ubd_academic_runtime;
-```
+### 3. Pull dan jalankan
 
 ```sh
-docker compose up -d --wait --pull never
+docker login ghcr.io --username NAMA_AKUN_GITHUB
+docker compose pull
+docker compose up -d --wait
+docker compose ps -a
+```
+
+Saat Docker meminta password, gunakan **GitHub personal access token (classic)** dengan izin `read:packages` dari akun yang bisa mengakses image privat. Compose mengunduh image API dan PostgreSQL dari GitHub Container Registry, serta image resmi `cloudflared`. Setelah database siap, migrasi berjalan otomatis, kemudian API dan tunnel menyala. Status `migrate` berupa **Exited (0)** berarti migrasi selesai.
+
+Cek bahwa tunnel berstatus **Healthy** di Cloudflare, lalu jalankan pemeriksaan ini. Hasil yang diharapkan adalah **204**.
+
+```sh
 curl -fsS -o /dev/null -w '%{http_code}\n' https://expo.bimadev.my.id/api/v1/health/ready
 ```
 
-Hasil yang diharapkan adalah `204`. Gunakan `docker compose logs --tail=100 api caddy` jika pemeriksaan gagal. Simpan volume Caddy agar sertifikat tetap tersedia setelah kontainer dibuat ulang. Jika subnet Compose `172.31.253.0/28` bertabrakan dengan jaringan host atau PostgreSQL, ubah subnet tersebut dan alamat Caddy pada anchor `caddy_ip` di `compose.yaml`.
+Jika domain terbuka tetapi merespons **502**, periksa apakah alamat origin di Cloudflare adalah `http://api:3001` dan jalankan `docker compose logs --tail=80 tunnel api migrate db`. Jika DNS belum ditemukan atau Cloudflare menampilkan **1033**, periksa status tunnel, token, dan rute di dashboard. Jika konfigurasi berasal dari setup Caddy lama, pastikan record dan tunnel menunjuk ke stack yang baru. Cadangkan database eksternal lama sebelum memindahkan data ke stack ini jika sudah berisi catatan yang ingin dipertahankan.
 
-### Hubungkan Android dan buat akun pertama
+### 4. Masuk dari HP
 
-Jalankan `docker compose exec api node src/operations.ts invite` dan masukkan kode melalui menu **Daftar**. Pengelola membagikan kode secara privat. Database baru mulai tanpa akun dan mahasiswa.
+1. Buat kode pendaftaran dengan `docker compose exec api node src/operations.ts invite`. Simpan kodenya secara privat.
+2. Di komputer yang menjalankan Expo, ubah `.env.local` menjadi `EXPO_PUBLIC_API_URL=https://expo.bimadev.my.id/api/v1` untuk baris URL API, lalu pilih **Reload** di Expo Go. Untuk APK demo, gunakan URL yang sama pada input `api_url` di workflow **Build Android demo APK**.
+3. Di HP, buka **Daftar**, masukkan kode, buat nama pengguna dan sandi, lalu masuk. Database baru dimulai tanpa akun dan tanpa data mahasiswa.
 
-Untuk Expo Go, ganti `EXPO_PUBLIC_API_URL` di `.env.local` pada komputer development menjadi `https://expo.bimadev.my.id/api/v1` dan lakukan **Reload**. Untuk APK demo, pakai URL yang sama pada input `api_url` di workflow **Build Android demo APK**. Build production memakai URL HTTPS tersebut pada profil production.
+### Pembaruan dan cadangan
 
-### Pembaruan dan pemulihan
+GitHub Actions membangun kedua image untuk Linux AMD64 dan ARM64. Versi yang lolos uji mendapat tag `latest`. Catat tag commit yang dipakai untuk pemulihan. Untuk versi tertentu, isi `API_IMAGE=ghcr.io/bimadevs/sistem-akademik-api:sha-<commit>` dan `POSTGRES_IMAGE=ghcr.io/bimadevs/sistem-akademik-db:sha-<commit>` di `.env`, memakai SHA lengkap dari workflow yang sama.
 
-Ambil cadangan dan ulangi urutan pull, migrasi, lalu `up -d --wait`. Catat tag image, migrasi, dan hasil pemeriksaan. Untuk rollback yang kompatibel dengan skema saat ini, kembalikan `API_IMAGE` ke tag sebelumnya lalu pull dan jalankan kembali layanan. Untuk skema yang tidak kompatibel, ikuti prosedur pemulihan database di bawah.
+Cadangkan database sebelum memperbarui stack yang sudah berisi data. Contoh ini membuat dump kustom dengan izin file privat. Simpan hasilnya di lokasi cadangan yang terpisah dari server dan uji pemulihannya di lingkungan lain.
+
+```sh
+umask 077
+docker compose exec -T db sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U postgres -d ubd_academic -Fc' > "akademik-$(date +%Y%m%d-%H%M%S).dump"
+docker compose pull
+docker compose up -d --wait
+```
+
+Volume `postgres_data` berisi data aplikasi. Gunakan `docker compose stop` untuk menghentikan layanan. Perintah `docker compose down -v` menghapus volume database dan datanya. Jika subnet `172.31.253.0/28` bertabrakan dengan jaringan server, ubah subnet dan alamat tetap `tunnel_ip` di `compose.yaml` bersama-sama.
 
 ## Kegagalan dan pemulihan
 

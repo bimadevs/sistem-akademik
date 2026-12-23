@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import type { Pool } from 'pg';
 
 import { connect, digest, migrate, randomToken } from './db.ts';
@@ -19,7 +20,8 @@ if (import.meta.main) {
   const db = connect(operation === 'migrate' ? process.env.MIGRATION_DATABASE_URL : process.env.DATABASE_URL);
   try {
     if (operation === 'migrate') {
-      await migrate(db);
+      const grantsFile = process.argv[3];
+      await migrate(db, grantsFile ? await readFile(grantsFile, 'utf8') : undefined);
       console.log('Migrasi selesai.');
     } else if (operation === 'invite') {
       console.log(await issueInvitation(db));

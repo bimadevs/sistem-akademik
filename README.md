@@ -34,9 +34,9 @@ Setelah workflow lulus, unduh artefak **Akademik-UBD-demo** yang berisi APK dan 
 
 Profil production memakai HTTPS dan paket Android tanpa akhiran `.demo`. [Operasional dan rilis](docs/OPERATIONS.md)
 
-## Deploy API untuk Android
+## Deploy dengan Docker dan Cloudflare Tunnel
 
-GitHub Actions menerbitkan image API untuk Docker di `ghcr.io/bimadevs/sistem-akademik-api`. Siapkan koneksi ke PostgreSQL eksternal, lalu jalankan image melalui Compose dan Caddy. URL API untuk Expo Go dan APK adalah `https://expo.bimadev.my.id/api/v1` setelah DNS dan HTTPS aktif. [Panduan deploy](docs/OPERATIONS.md#deploy-api-dengan-docker)
+Satu file Compose menjalankan API, PostgreSQL dengan penyimpanan persisten, migrasi otomatis, dan Cloudflare Tunnel. Image API dan database dibangun di GitHub Actions. Setelah konfigurasi awal, jalankan `docker compose pull` dan `docker compose up -d --wait`. URL untuk Expo Go dan APK adalah `https://expo.bimadev.my.id/api/v1`. [Panduan deploy langkah demi langkah](docs/OPERATIONS.md#deploy-dengan-docker-dan-cloudflare-tunnel)
 
 ## Pemeriksaan
 

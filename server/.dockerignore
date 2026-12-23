@@ -5,3 +5,5 @@
 !src/**
 !migrations/
 !migrations/**
+!deployment/
+!deployment/grant-runtime.sql

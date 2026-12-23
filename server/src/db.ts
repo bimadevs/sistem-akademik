@@ -4,8 +4,9 @@ import pg, { type Pool, type PoolClient } from 'pg';
 
 export function connect(connectionString: string | undefined): Pool {
   if (!connectionString) throw new Error('Alamat database belum diatur.');
-  const production = process.env.NODE_ENV === 'production';
   const url = new URL(connectionString);
+  const production = process.env.NODE_ENV === 'production';
+  const localSocket = url.protocol === 'socket:' && url.pathname === '/var/run/postgresql';
   if (production) {
     for (const param of ['ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert']) {
       url.searchParams.delete(param);
@@ -13,10 +14,10 @@ export function connect(connectionString: string | undefined): Pool {
   }
   return new pg.Pool({
     connectionString: url.toString(),
-    ssl: production ? {
+    ssl: production && !localSocket ? {
       rejectUnauthorized: true,
       ca: process.env.DATABASE_CA_CERT?.replaceAll('\\n', '\n'),
-    } : undefined,
+    } : localSocket ? false : undefined,
     connectionTimeoutMillis: 3000,
     statement_timeout: 10000,
   });
@@ -50,7 +51,7 @@ export function randomToken() {
   return randomBytes(32).toString('base64url');
 }
 
-export async function migrate(db: Pool) {
+export async function migrate(db: Pool, grants?: string) {
   const directory = new URL('../migrations/', import.meta.url);
   const files = (await readdir(directory)).filter((file) => file.endsWith('.sql')).sort();
   await transaction(db, async (client) => {
@@ -69,5 +70,6 @@ export async function migrate(db: Pool) {
       await client.query(sql);
       await client.query('INSERT INTO schema_migrations (name, digest) VALUES ($1, $2)', [name, checksum]);
     }
+    if (grants) await client.query(grants);
   });
 }

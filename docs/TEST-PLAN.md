@@ -23,7 +23,7 @@ Jalankan pengujian integrasi pada PostgreSQL lokal dengan migrasi yang sama sepe
 | QA-13 | NFR-03 | Gunakan TalkBack, font besar, dan perangkat dengan lebar kecil. Ganti mode terang dan gelap Android dan pastikan aplikasi mengikutinya. Periksa logo, urutan fokus, label ikon, keterbacaan error, dan tombol Simpan ketika keyboard terbuka. |
 | QA-14 | NFR-04 | Jalankan beban baca sesuai profil PRD, catat p95, dan periksa respons daftar serta konfigurasi indeks. |
 | QA-15 | NFR-05 | Putuskan jaringan saat membuka daftar, menyimpan, atau membuat laporan. Cuplikan yang sudah dimuat atau isian bertahan sesuai layar. Verifikasi keadaan kosong terpisah, serta prosedur memeriksa simpan yang statusnya belum diketahui. |
-| QA-16 | FR-11 | Terapkan migrasi pada database lokal baru, lalu pada lingkungan uji terpisah yang meniru PostgreSQL eksternal. Verifikasi TLS, kesiapan API, dan pemulihan cadangan di database uji terisolasi. Pada rilis Docker, verifikasi image registry dapat dijalankan, nama domain melayani HTTPS, dan port Fastify tidak dipublikasikan. |
+| QA-16 | FR-11 | Uji stack Docker dari volume kosong. Verifikasi migrasi otomatis, readiness `204`, akun pertama, dan login setelah database dibuat ulang dengan volume yang sama. Pastikan port API dan PostgreSQL tidak dipublikasikan. Uji TLS untuk konfigurasi database eksternal dan pemulihan cadangan di lingkungan uji. Setelah deployment, uji HTTPS dan login Android melalui tunnel. |
 
 ## Bukti penerimaan
 

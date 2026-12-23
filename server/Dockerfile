@@ -9,6 +9,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY src/ ./src/
 COPY migrations/ ./migrations/
+COPY deployment/ ./deployment/
 
 USER node
 EXPOSE 3001

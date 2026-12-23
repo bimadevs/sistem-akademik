@@ -1,3 +1,0 @@
-expo.bimadev.my.id {
-	reverse_proxy api:3001
-}

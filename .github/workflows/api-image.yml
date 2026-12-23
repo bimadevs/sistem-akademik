@@ -1,4 +1,4 @@
-name: Build and publish API image
+name: Build and publish Docker stack images
 
 on:
   push:
@@ -19,6 +19,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}-api
+  DB_IMAGE: ghcr.io/${{ github.repository }}-db
 
 jobs:
   publish:
@@ -55,7 +56,57 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Smoke test published image
+      - name: Build and push PostgreSQL image
+        id: db
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./deploy/db
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.DB_IMAGE }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=database
+          cache-to: type=gha,scope=database,mode=max
+
+      - name: Test Compose startup and persistent login
+        working-directory: deploy
+        env:
+          API_IMAGE: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          POSTGRES_IMAGE: ${{ env.DB_IMAGE }}@${{ steps.db.outputs.digest }}
+          POSTGRES_PASSWORD: ci-admin-only
+          MIGRATOR_PASSWORD: ci-migrator-only
+          RUNTIME_PASSWORD: ci-runtime-only
+          TUNNEL_TOKEN: unused-in-ci
+        run: |
+          trap 'docker compose logs --tail=100 db migrate api' ERR
+          docker compose up -d --wait --wait-timeout 120 api
+          invitation="$(docker compose exec -T api node src/operations.ts invite)"
+          docker compose exec -T -e "INVITATION_CODE=${invitation}" api node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const response = await fetch('http://127.0.0.1:3001/api/v1/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              username: 'petugas.ci', password: 'ci-fixture-password', invitationCode: process.env.INVITATION_CODE,
+            }),
+          });
+          assert.equal(response.status, 201);
+          JS
+          docker compose up -d --force-recreate --wait --wait-timeout 120 api
+          docker compose exec -T api node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const response = await fetch('http://127.0.0.1:3001/api/v1/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: 'petugas.ci', password: 'ci-fixture-password' }),
+          });
+          assert.equal(response.status, 200);
+          assert.ok((await response.json()).token);
+          JS
+
+      - name: Test compatibility with external PostgreSQL TLS
         env:
           API_IMAGE: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
         run: |
@@ -96,8 +147,11 @@ jobs:
           echo "API readiness failed with last HTTP status ${status}."
           false
 
-      - name: Promote verified image to latest
+      - name: Promote verified images to latest
         if: github.ref == 'refs/heads/master'
         env:
           IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
-        run: docker buildx imagetools create --tag "${IMAGE}:latest" "${IMAGE}@${IMAGE_DIGEST}"
+          DB_DIGEST: ${{ steps.db.outputs.digest }}
+        run: |
+          docker buildx imagetools create --tag "${DB_IMAGE}:latest" "${DB_IMAGE}@${DB_DIGEST}"
+          docker buildx imagetools create --tag "${IMAGE}:latest" "${IMAGE}@${IMAGE_DIGEST}"
