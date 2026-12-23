@@ -16,18 +16,9 @@
 
 ## Deploy dengan Docker dan Cloudflare Tunnel
 
-Server memerlukan **Docker Engine**, plugin **Docker Compose**, `openssl`, dan koneksi internet. Login ke akun Cloudflare yang mengelola DNS `bimadev.my.id`. Compose menjalankan API, PostgreSQL, migrasi otomatis, dan konektor Cloudflare. Data tetap tersimpan di volume PostgreSQL saat kontainer diperbarui. Stack ini tidak membutuhkan port masuk yang dibuka untuk API atau PostgreSQL.
+Server memerlukan **Docker Engine 28 atau lebih baru**, plugin **Docker Compose**, `openssl`, dan konektor Cloudflare Tunnel yang sudah aktif pada server ini. Compose menjalankan API, PostgreSQL, dan migrasi otomatis. API tersedia melalui port lokal yang bisa Anda pilih. Cloudflare mengelola HTTPS untuk domain publik.
 
-### 1. Buat tunnel di Cloudflare
-
-1. Buka **Cloudflare Dashboard → Networking → Tunnels**. Buat tunnel **Cloudflared** dengan nama `akademik-ubd`. Tunnel khusus ini bisa berjalan berdampingan dengan tunnel server yang sudah ada.
-2. Pada layar pemasangan connector, pilih **Docker**. Salin **token setelah `--token`**. Simpan secara privat. Compose akan menjalankan perintah Docker untuk Anda.
-3. Di tab **Routes**, pilih **Add route → Published application**. Isi subdomain `expo`, domain `bimadev.my.id`, tipe **HTTP**, dan alamat layanan `api:3001`. Alamat lengkap origin adalah **`http://api:3001`**. Simpan rute. Cloudflare akan menyiapkan DNS untuk hostname itu. Jika ada record lama untuk `expo`, periksa tujuannya sebelum menggantinya.
-4. Aplikasi Android memakai layar login sendiri. Hindari menambahkan interstitial login Cloudflare Access atau challenge browser pada rute API ini karena aplikasi mengharapkan respons JSON.
-
-[Dashboard Cloudflare Tunnels](https://dash.cloudflare.com/?to=/:account/tunnels) · [Panduan Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/)
-
-### 2. Siapkan satu folder di server
+### 1. Siapkan satu folder di server
 
 Unduh [compose.yaml](https://github.com/bimadevs/sistem-akademik/blob/master/deploy/compose.yaml) melalui tombol **Raw** atau **Download raw file** dari akun yang bisa mengakses repo. Salin file tersebut ke folder, misalnya `~/sistem-akademik`. Jalankan perintah berikut **dari folder yang berisi `compose.yaml`** untuk membuat tiga password database acak. Perintah ini menolak menimpa `.env` yang sudah ada.
 
@@ -40,15 +31,15 @@ Unduh [compose.yaml](https://github.com/bimadevs/sistem-akademik/blob/master/dep
       secret=$(openssl rand -hex 24)
       printf '%s=%s\n' "$name" "$secret"
     done
-    printf 'TUNNEL_TOKEN=GANTI_DENGAN_TOKEN_CLOUDFLARE\n'
+    printf 'API_HOST_PORT=43001\n'
   } > .env
 )
 nano .env
 ```
 
-Ganti `GANTI_DENGAN_TOKEN_CLOUDFLARE` dengan token dari langkah 1. Di `nano`, tekan **Ctrl+O**, **Enter**, lalu **Ctrl+X**. Simpan salinan aman file `.env`. PostgreSQL menggunakan password tersebut saat volume pertama kali dibuat, sehingga mengganti isinya saja setelah deploy dapat membuat API kehilangan akses.
+Jika port `43001` sedang dipakai, ubah `API_HOST_PORT` ke port kosong, misalnya `45001`. Di `nano`, tekan **Ctrl+O**, **Enter**, lalu **Ctrl+X** untuk menyimpan. Simpan tiga password database yang sudah dibuat karena PostgreSQL memakainya saat volume pertama kali dibuat. Jika sudah memiliki `.env`, cukup edit port di file yang ada.
 
-### 3. Pull dan jalankan
+### 2. Pull dan jalankan
 
 ```sh
 docker login ghcr.io --username NAMA_AKUN_GITHUB
@@ -57,15 +48,33 @@ docker compose up -d --wait
 docker compose ps -a
 ```
 
-Saat Docker meminta password, gunakan **GitHub personal access token (classic)** dengan izin `read:packages` dari akun yang bisa mengakses image privat. Compose mengunduh image API dan PostgreSQL dari GitHub Container Registry, serta image resmi `cloudflared`. Setelah database siap, migrasi berjalan otomatis, kemudian API dan tunnel menyala. Status `migrate` berupa **Exited (0)** berarti migrasi selesai.
+Saat Docker meminta password, gunakan **GitHub personal access token (classic)** dengan izin `read:packages` dari akun yang bisa mengakses image privat. Compose menjalankan migrasi sebelum menyalakan API. Status `migrate` berupa **Exited (0)** berarti berhasil.
 
-Cek bahwa tunnel berstatus **Healthy** di Cloudflare, lalu jalankan pemeriksaan ini. Hasil yang diharapkan adalah **204**.
+Cek API dari terminal server. Sesuaikan angka port dengan `API_HOST_PORT`. Hasil yang diharapkan adalah **204**.
 
 ```sh
-curl -fsS -o /dev/null -w '%{http_code}\n' https://expo.bimadev.my.id/api/v1/health/ready
+curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:43001/api/v1/health/ready
 ```
 
-Jika domain terbuka tetapi merespons **502**, periksa apakah alamat origin di Cloudflare adalah `http://api:3001` dan jalankan `docker compose logs --tail=80 tunnel api migrate db`. Jika DNS belum ditemukan atau Cloudflare menampilkan **1033**, periksa status tunnel, token, dan rute di dashboard. Jika konfigurasi berasal dari setup Caddy lama, pastikan record dan tunnel menunjuk ke stack yang baru. Cadangkan database eksternal lama sebelum memindahkan data ke stack ini jika sudah berisi catatan yang ingin dipertahankan.
+Jika pernah memakai Compose versi sebelumnya yang membuat layanan `tunnel`, terapkan file baru dengan `docker compose up -d --wait --remove-orphans` dari folder yang sama. Perintah itu menghapus kontainer tunnel lama milik stack tersebut. Pertahankan file `.env` dan volume database. Hapus baris `TUNNEL_TOKEN` dari `.env` lama karena stack ini sudah tidak membacanya.
+
+### 3. Tambahkan URL di tunnel Cloudflare yang sudah ada
+
+1. Buka **Cloudflare Dashboard → Networking → Tunnels** dan pilih tunnel server yang sudah **Healthy**.
+2. Buka **Routes → Add route → Published application** atau edit rute `expo` yang sudah ada. Pilih **HTTP**, gunakan hostname `expo.bimadev.my.id`, lalu masukkan **`http://127.0.0.1:43001`** sebagai Service URL. Jika kolom tipe dan alamat terpisah, isi kolom alamat dengan `127.0.0.1:43001`. Pakai angka port yang sama dengan `.env`.
+3. Simpan dan cek `https://expo.bimadev.my.id/api/v1/health/ready`. Respons **204** berarti tunnel sudah bisa menjangkau API. Aplikasi Android memakai login sendiri dan perlu menerima respons JSON langsung dari API.
+
+[Dashboard Cloudflare Tunnels](https://dash.cloudflare.com/?to=/:account/tunnels) · [Panduan rute Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/routes/add-routes/#add-a-published-application-route)
+
+**Jika konektor Cloudflare Anda sendiri berjalan di Docker dengan jaringan bridge**, sambungkan kontainer yang sudah ada ke jaringan aplikasi. Ganti `NAMA_KONTAINER_CLOUDFLARED` dengan nama yang terlihat di `docker ps`.
+
+```sh
+docker network connect --ip 172.31.253.14 sistem-akademik_edge NAMA_KONTAINER_CLOUDFLARED
+```
+
+Untuk konektor Docker tersebut, isi Service URL di Cloudflare dengan **`http://akademik-api:3001`**. Ulangi penyambungan jaringan jika kontainer konektor dibuat ulang. Port `3001` di jaringan Docker ini terpisah dari port pilihan di host.
+
+Jika Cloudflare mengembalikan **502**, periksa Service URL dan pastikan API sehat dengan `docker compose ps` serta `docker compose logs --tail=80 api`. Jika muncul **1033**, periksa apakah konektor tunnel yang Anda kelola sedang berjalan. Jika rute dikelola melalui file `config.yml` Cloudflare, isi `service` untuk hostname yang sama dengan Service URL di atas.
 
 ### 4. Masuk dari HP
 
@@ -86,7 +95,7 @@ docker compose pull
 docker compose up -d --wait
 ```
 
-Volume `postgres_data` berisi data aplikasi. Gunakan `docker compose stop` untuk menghentikan layanan. Perintah `docker compose down -v` menghapus volume database dan datanya. Jika subnet `172.31.253.0/28` bertabrakan dengan jaringan server, ubah subnet dan alamat tetap `tunnel_ip` di `compose.yaml` bersama-sama.
+Volume `postgres_data` berisi data aplikasi. Gunakan `docker compose stop` untuk menghentikan layanan. Perintah `docker compose down -v` menghapus volume database dan datanya. Jika subnet `172.31.253.0/28` bertabrakan dengan jaringan server, sesuaikan subnet, alamat proxy di `compose.yaml`, dan alamat konektor Docker pada langkah 3.
 
 ## Kegagalan dan pemulihan
 

@@ -38,7 +38,12 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: 'socket://ubd_academic_runtime:${RUNTIME_PASSWORD}@localhost/var/run/postgresql?db=ubd_academic'
-      TRUST_PROXY_ADDRESS: &tunnel_ip '172.31.253.2'
+      # Docker's local gateway and the optional existing Docker connector.
+      TRUST_PROXY_ADDRESS: '172.31.253.1,172.31.253.14'
+    ports:
+      - target: 3001
+        published: "${API_HOST_PORT:-43001}"
+        host_ip: 127.0.0.1
     volumes:
       - postgres_socket:/var/run/postgresql
     depends_on:
@@ -50,20 +55,9 @@ services:
       timeout: 5s
       retries: 12
     networks:
-      - edge
-
-  tunnel:
-    image: cloudflare/cloudflared:latest
-    restart: unless-stopped
-    command: [tunnel, --no-autoupdate, run]
-    environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Isi TUNNEL_TOKEN di .env}
-    depends_on:
-      api:
-        condition: service_healthy
-    networks:
       edge:
-        ipv4_address: *tunnel_ip
+        aliases:
+          - akademik-api
 
 networks:
   edge:

@@ -46,10 +46,10 @@ Usulan teknis backend adalah satu proses Node.js LTS dengan Fastify, driver `pg`
 | Aspek | Development | Production |
 | --- | --- | --- |
 | Aplikasi | Expo Android dengan URL API lokal yang dapat dijangkau perangkat. | Build Android dengan URL API HTTPS. |
-| API | Komputer pengembang. | Image Fastify dari GitHub Container Registry. Cloudflare Tunnel meneruskan HTTPS `expo.bimadev.my.id` ke API di jaringan privat Compose. |
+| API | Komputer pengembang. | Image Fastify dari GitHub Container Registry. Tunnel yang dikelola operator meneruskan HTTPS `expo.bimadev.my.id` ke port API lokal yang dapat dipilih. |
 | Database | PostgreSQL lokal dan seed data fiktif opsional. | PostgreSQL 18 di Compose dengan volume persisten. Opsi database eksternal memakai migrasi yang sama. |
 
-Image memuat CLI dan migrasi SQL sehingga Compose memakai versi yang sama untuk migrasi dan runtime. API menunggu proses migrasi satu kali dengan role terpisah. PostgreSQL dan Fastify tidak mempublikasikan port ke host. Hanya alamat kontainer `cloudflared` yang dipercaya meneruskan alamat sumber untuk pembatasan percobaan masuk dan pendaftaran.
+Image memuat CLI dan migrasi SQL sehingga Compose memakai versi yang sama untuk migrasi dan runtime. API menunggu proses migrasi satu kali dengan role terpisah. Compose mempublikasikan API hanya ke `127.0.0.1` pada port pilihan operator. PostgreSQL tetap memakai soket Unix. Fastify mempercayai alamat gateway lokal dan alamat yang disediakan untuk konektor Docker dalam penerusan alamat sumber.
 
 Detail transaksi dan data terdapat di [System Design](SYSTEM-DESIGN.md), kontrak HTTP di [OpenAPI](openapi.yaml), dan prosedur rilis di [Operations](OPERATIONS.md).
 

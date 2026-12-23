@@ -36,7 +36,7 @@ Profil production memakai HTTPS dan paket Android tanpa akhiran `.demo`. [Operas
 
 ## Deploy dengan Docker dan Cloudflare Tunnel
 
-Satu file Compose menjalankan API, PostgreSQL dengan penyimpanan persisten, migrasi otomatis, dan Cloudflare Tunnel. Image API dan database dibangun di GitHub Actions. Setelah konfigurasi awal, jalankan `docker compose pull` dan `docker compose up -d --wait`. URL untuk Expo Go dan APK adalah `https://expo.bimadev.my.id/api/v1`. [Panduan deploy langkah demi langkah](docs/OPERATIONS.md#deploy-dengan-docker-dan-cloudflare-tunnel)
+Satu file Compose menjalankan API, PostgreSQL dengan penyimpanan persisten, dan migrasi otomatis. Image dibangun di GitHub Actions. Setelah `docker compose pull` dan `docker compose up -d --wait`, arahkan tunnel Cloudflare yang sudah Anda kelola ke port lokal yang dipilih melalui `API_HOST_PORT`. URL untuk Expo Go dan APK adalah `https://expo.bimadev.my.id/api/v1`. [Panduan deploy langkah demi langkah](docs/OPERATIONS.md#deploy-dengan-docker-dan-cloudflare-tunnel)
 
 ## Pemeriksaan
 
