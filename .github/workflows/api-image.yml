@@ -8,6 +8,12 @@ on:
       - 'deploy/**'
       - .github/workflows/api-image.yml
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: Verified application release tag
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -166,3 +172,25 @@ jobs:
         run: |
           docker buildx imagetools create --tag "${DB_IMAGE}:latest" "${DB_IMAGE}@${DB_DIGEST}"
           docker buildx imagetools create --tag "${IMAGE}:latest" "${IMAGE}@${IMAGE_DIGEST}"
+
+      - name: Publish verified version tags
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          DB_DIGEST: ${{ steps.db.outputs.digest }}
+        run: |
+          test "$VERSION" = "$GITHUB_REF_NAME"
+          for image in "$DB_IMAGE" "$IMAGE"; do
+            if docker buildx imagetools inspect "${image}:${VERSION}" >/dev/null 2>&1; then
+              published=$(docker buildx imagetools inspect "${image}:${VERSION}" | awk '$1 == "Digest:" { print $2; exit }')
+              expected="$IMAGE_DIGEST"
+              if [ "$image" = "$DB_IMAGE" ]; then expected="$DB_DIGEST"; fi
+              if [ "$published" != "$expected" ]; then
+                printf 'Version tag %s already points to a different digest.\n' "${image}:${VERSION}" >&2
+                exit 1
+              fi
+            fi
+          done
+          docker buildx imagetools create --tag "${DB_IMAGE}:${VERSION}" "${DB_IMAGE}@${DB_DIGEST}"
+          docker buildx imagetools create --tag "${IMAGE}:${VERSION}" "${IMAGE}@${IMAGE_DIGEST}"

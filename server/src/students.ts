@@ -1,14 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 
+import { transaction } from './db.ts';
 import { HttpError, isDbError, parse } from './http.ts';
+import { photoUpload, prepareStudentPhoto, studentPhotoBodyLimit, writeStudentPhoto } from './student-photos.ts';
 
 const id = z.uuid();
 const params = z.strictObject({ id });
 const facultyFilter = { facultyId: id.optional() };
 const reportQuery = z.strictObject(facultyFilter);
+const photoQuery = z.strictObject({ size: z.enum(['profile', 'thumbnail']).optional() });
 const positiveInteger = z.string().regex(/^[0-9]+$/).transform(Number).pipe(z.number().int().min(1));
 const listQuery = z.strictObject({
   ...facultyFilter,
@@ -25,7 +28,7 @@ const studentFields = {
   gender: z.enum(['PRIA', 'WANITA']),
   facultyId: id,
 };
-const create = z.strictObject(studentFields);
+const create = z.strictObject({ ...studentFields, photoBase64: photoUpload.optional() });
 const createFaculty = z.strictObject({
   name: z.string().trim().min(1, 'Isi nama fakultas.').refine(
     (value) => [...value].length <= 120 && !/\p{Cc}/u.test(value), 'Gunakan nama fakultas hingga 120 karakter tanpa karakter kontrol.',
@@ -33,17 +36,27 @@ const createFaculty = z.strictObject({
 });
 const update = create.partial().extend({
   revision: z.number().int().min(1).max(2147483646),
+  photoBase64: photoUpload.nullish(),
 }).refine((input) => Object.keys(input).length > 1, 'Pilih kolom yang akan dikoreksi.');
 
 const studentColumns = `
   s.id, s.nim, s.name, s.gender,
   jsonb_build_object('id', f.id, 'name', f.name) AS faculty,
-  s.created_at AS "createdAt", s.updated_at AS "updatedAt", s.revision
+  s.created_at AS "createdAt", s.updated_at AS "updatedAt", s.revision, p.revision AS "photoRevision"
 `;
+const studentJoins = 'JOIN faculties f ON f.id = s.faculty_id LEFT JOIN student_photos p ON p.student_id = s.id';
 const byName = 's.name, s.nim';
 const byRecent = 's.created_at DESC, s.id DESC';
 
 const missingStudent = () => new HttpError(404, 'NOT_FOUND', 'Mahasiswa tidak ditemukan.');
+
+async function studentById(db: Pool | PoolClient, studentId: string) {
+  const { rows: [student] } = await db.query(
+    `SELECT ${studentColumns} FROM students s ${studentJoins} WHERE s.id = $1`, [studentId],
+  );
+  if (!student) throw missingStudent();
+  return student;
+}
 
 async function facultyById(db: Pool, facultyId: string) {
   const { rows: [faculty] } = await db.query<{ id: string; name: string }>('SELECT id, name FROM faculties WHERE id = $1', [facultyId]);
@@ -89,7 +102,7 @@ export function registerStudents(app: FastifyInstance, db: Pool) {
           AND ($2::text IS NULL OR strpos(lower(name), lower($2)) > 0 OR strpos(nim, $2) > 0)
       ),
       page AS (
-        SELECT ${studentColumns} FROM filtered s JOIN faculties f ON f.id = s.faculty_id
+        SELECT ${studentColumns} FROM filtered s ${studentJoins}
         ORDER BY ${order} LIMIT $3 OFFSET $4
       )
       SELECT (SELECT count(*)::int FROM filtered) AS total,
@@ -114,46 +127,59 @@ export function registerStudents(app: FastifyInstance, db: Pool) {
   });
 
   app.get('/students/:id', async (request) => {
-    const input = parse(params, request.params);
-    const { rows: [student] } = await db.query(
-      `SELECT ${studentColumns} FROM students s JOIN faculties f ON f.id = s.faculty_id WHERE s.id = $1`, [input.id],
-    );
-    if (!student) throw missingStudent();
-    return student;
+    const { id: studentId } = parse(params, request.params);
+    return studentById(db, studentId);
   });
 
-  app.post('/students', async (request, reply) => {
+  app.get('/students/:id/photo', async (request) => {
+    const { id: studentId } = parse(params, request.params);
+    const { size } = parse(photoQuery, request.query);
+    const { rows: [photo] } = await db.query<{ jpeg: Buffer }>(
+      `SELECT ${size === 'thumbnail' ? 'thumbnail' : 'image'} AS jpeg FROM student_photos WHERE student_id = $1`,
+      [studentId],
+    );
+    if (!photo) throw new HttpError(404, 'NOT_FOUND', 'Foto mahasiswa tidak tersedia.');
+    return { photoBase64: photo.jpeg.toString('base64') };
+  });
+
+  app.post('/students', { bodyLimit: studentPhotoBodyLimit }, async (request, reply) => {
     const input = parse(create, request.body);
+    const photo = await prepareStudentPhoto(input.photoBase64);
     try {
-      const { rows: [student] } = await db.query(`
-        WITH inserted AS (
-          INSERT INTO students (id, nim, name, gender, faculty_id) VALUES ($1, $2, $3, $4, $5) RETURNING *
-        )
-        SELECT ${studentColumns} FROM inserted s JOIN faculties f ON f.id = s.faculty_id
-      `, [randomUUID(), input.nim, input.name, input.gender, input.facultyId]);
+      const student = await transaction(db, async (client) => {
+        const { rows: [inserted] } = await client.query<{ id: string; revision: number }>(`
+          INSERT INTO students (id, nim, name, gender, faculty_id) VALUES ($1, $2, $3, $4, $5)
+          RETURNING id, revision
+        `, [randomUUID(), input.nim, input.name, input.gender, input.facultyId]);
+        await writeStudentPhoto(client, inserted, photo);
+        return studentById(client, inserted.id);
+      });
       return reply.code(201).send(student);
     } catch (error) {
       mutationError(error);
     }
   });
 
-  app.patch('/students/:id', async (request) => {
+  app.patch('/students/:id', { bodyLimit: studentPhotoBodyLimit }, async (request) => {
     const { id: studentId } = parse(params, request.params);
     const input = parse(update, request.body);
+    const photo = await prepareStudentPhoto(input.photoBase64);
     try {
-      const { rows: [student] } = await db.query(`
-        WITH updated AS (
+      return await transaction(db, async (client) => {
+        const { rows: [updated] } = await client.query<{ id: string; revision: number }>(`
           UPDATE students SET nim = COALESCE($3, nim), name = COALESCE($4, name),
             gender = COALESCE($5, gender), faculty_id = COALESCE($6, faculty_id),
             revision = revision + 1, updated_at = clock_timestamp()
-          WHERE id = $1 AND revision = $2 RETURNING *
-        )
-        SELECT ${studentColumns} FROM updated s JOIN faculties f ON f.id = s.faculty_id
-      `, [studentId, input.revision, input.nim, input.name, input.gender, input.facultyId]);
-      if (student) return student;
-      const { rowCount } = await db.query('SELECT 1 FROM students WHERE id = $1', [studentId]);
-      if (!rowCount) throw missingStudent();
-      throw new HttpError(409, 'STALE_REVISION', 'Data berubah sejak dibuka. Tinjau data terbaru sebelum menyimpan.');
+          WHERE id = $1 AND revision = $2 RETURNING id, revision
+        `, [studentId, input.revision, input.nim, input.name, input.gender, input.facultyId]);
+        if (!updated) {
+          const { rowCount } = await client.query('SELECT 1 FROM students WHERE id = $1', [studentId]);
+          if (!rowCount) throw missingStudent();
+          throw new HttpError(409, 'STALE_REVISION', 'Data berubah sejak dibuka. Tinjau data terbaru sebelum menyimpan.');
+        }
+        await writeStudentPhoto(client, updated, photo);
+        return studentById(client, studentId);
+      });
     } catch (error) {
       mutationError(error);
     }
@@ -167,9 +193,10 @@ export function registerStudents(app: FastifyInstance, db: Pool) {
         count(*)::int AS total,
         COALESCE(jsonb_agg(jsonb_build_object(
           'nim', s.nim, 'name', s.name, 'gender', s.gender,
-          'faculty', jsonb_build_object('id', f.id, 'name', f.name)
+          'faculty', jsonb_build_object('id', f.id, 'name', f.name),
+          'photoBase64', replace(encode(p.thumbnail, 'base64'), E'\\n', '')
         ) ORDER BY s.name, s.nim), '[]') AS rows
-      FROM students s JOIN faculties f ON s.faculty_id = f.id
+      FROM students s ${studentJoins}
       WHERE $1::uuid IS NULL OR f.id = $1
     `, [facultyId ?? null]);
     if (facultyId && !result.faculty) throw new HttpError(404, 'NOT_FOUND', 'Fakultas tidak ditemukan.');

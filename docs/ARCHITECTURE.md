@@ -15,9 +15,9 @@ flowchart LR
 
 | Komponen | Tanggung jawab |
 | --- | --- |
-| Android | Alur layar, umpan balik validasi, pemanggilan API, penyimpanan token, GIF lokal, pratinjau, dan render PDF dari data yang telah dimuat. |
-| Backend tunggal | Autentikasi, otorisasi, validasi otoritatif, transaksi, query, agregasi, dan dataset laporan. |
-| PostgreSQL | Sumber data otoritatif, relasi fakultas, batasan unik, konsistensi transaksi, dan persistensi sesi. |
+| Android | Alur layar, pemilih galeri, pratinjau foto, umpan balik validasi, pemanggilan API, penyimpanan token, GIF lokal, dan render PDF dari data yang telah dimuat. |
+| Backend tunggal | Autentikasi, otorisasi, validasi otoritatif, normalisasi JPEG, transaksi, query, agregasi, dan dataset laporan. |
+| PostgreSQL | Sumber data otoritatif, relasi fakultas, batasan unik, konsistensi transaksi, foto privat, dan persistensi sesi. |
 | Perintah operasional | Migrasi, pemuatan fakultas, penerbitan undangan, dan seed fiktif untuk demo. |
 
 ## Penempatan kode yang direncanakan
@@ -40,6 +40,7 @@ Usulan teknis backend adalah satu proses Node.js LTS dengan Fastify, driver `pg`
 3. Android mengakses API melalui HTTPS. PostgreSQL bawaan Compose memakai soket Unix bersama API dan migrasi, dengan autentikasi password. Koneksi TCP production ke PostgreSQL eksternal memakai TLS terverifikasi. Rahasia koneksi berada pada server.
 4. Query memakai parameter terikat. Batasan dan transaksi PostgreSQL menjaga keunikan pada permintaan simultan. Revisi mahasiswa mencegah koreksi dari layar lama menimpa perubahan lebih baru.
 5. PDF dibentuk di cache lokal untuk cetak atau berbagi melalui Android. Setelah file disimpan atau dibagikan, salinan di tujuan berada dalam kendali petugas atau penerima.
+6. Backend menyimpan foto dan gambar kecil di tabel terpisah dalam transaksi data mahasiswa. Pembacaan memakai sesi aktif, tanpa URL publik atau cache disk gambar di aplikasi. Laporan membaca gambar kecil dari snapshot yang sama dengan identitas mahasiswa.
 
 ## Lingkungan
 

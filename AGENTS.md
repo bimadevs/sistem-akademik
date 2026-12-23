@@ -46,6 +46,14 @@ Use at most three Context7 commands per question. Keep credentials and student d
 - **Data.** Use PostgreSQL locally for development and the external PostgreSQL server for production, through the backend. Keep database credentials on the server. Use migration and seed procedures from Operations, and use fictional student data for tests and demos.
 - **Contracts.** Keep validation and authorization on the backend. Preserve PostgreSQL constraints and transaction boundaries when editing flows such as invitation redemption or NIM uniqueness. Keep OpenAPI and the relevant acceptance cases synchronized with changes across the Android–API boundary.
 
+## Application versioning and releases
+
+- Use stable SemVer `MAJOR.MINOR.PATCH` starting at `0.1.0`. Choose PATCH for compatible fixes, MINOR for compatible features, and MAJOR for changes that break a published interface or upgrade path. Apply the same criteria during `0.x`. Record the reason for the chosen increment and any upgrade or migration requirements in the release notes.
+- Every update shipped to users must advance the last published version. Changes intended for one release share its planned version. Documentation and CI-only maintenance may keep the planned version if no new build will be released.
+- Set the display version in the root `package.json` and sync its lockfile. Expo reads that value into the manifest, so the UI must read from the manifest. Set `expo.android.versionCode` in `app.json` to a positive integer strictly greater than every prior released Android build code. Treat build code as an independent sequence and preserve the production package ID and APK signing key across releases.
+- Release from a reviewed commit on `master` with an annotated `vMAJOR.MINOR.PATCH` tag matching the app version. Push the commit before the tag. Keep published tags, assets, and versioned container references immutable. Retry a failed job on the same revision before publication. Ship a new version for any source correction after tagging.
+- Publish only after GitHub Actions has verified the signed APK, version metadata and checksum, and built and tested both Docker images from the tagged commit. Confirm the GitHub Release contains the APK and its checksum and that both versioned image tags resolve. Keep the signing key and password in protected storage. Follow the release and recovery procedure in [Operations](docs/OPERATIONS.md).
+
 ## Acceptance checks
 
 - **Baseline.** Run the configured lint script and `npx tsc --noEmit` (`bunx tsc --noEmit` for Bun). If `expo lint` would bootstrap missing config or dependencies during an unrelated task, use an isolated copy for that check or report the blocker with the existing baseline.

@@ -1,3 +1,4 @@
+import { isRunningInExpoGo } from 'expo';
 import { Asset } from 'expo-asset';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
@@ -27,12 +28,19 @@ export async function renderReport(report: Report) {
     await Print.printAsync({ html });
     return null;
   }
-  const rendered = await Print.printToFileAsync({ html, width: 595, height: 842 });
+  const options = { html, width: 595, height: 842 };
+  const rendered = await Print.printToFileAsync({ ...options, base64: isRunningInExpoGo() });
   const folder = new Directory(Paths.cache, folderName, new Date(report.generatedAt).getTime().toString());
   if (!folder.exists) folder.create({ intermediates: true, idempotent: true });
-  const source = new File(rendered.uri);
   const target = new File(folder, reportFileName(report.generatedAt));
   if (target.exists) target.delete();
-  source.move(target);
+  if (rendered.uri.startsWith(Paths.cache.uri.replace(/\/?$/, '/'))) {
+    await new File(rendered.uri).move(target);
+  } else {
+    // Expo Go restricts sharing to the project cache, while Print writes to the host cache.
+    const bytes = rendered.base64 ?? (await Print.printToFileAsync({ ...options, base64: true })).base64;
+    if (!bytes) throw new Error('Berkas PDF belum tersedia.');
+    await target.write(bytes, { encoding: 'base64' });
+  }
   return target.uri;
 }

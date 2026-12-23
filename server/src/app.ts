@@ -31,6 +31,9 @@ export async function createApp(db: Pool, logging = false) {
     }
     if (typeof error === 'object' && error !== null && 'statusCode' in error &&
         typeof error.statusCode === 'number' && error.statusCode < 500) {
+      if (error.statusCode === 413) {
+        return reply.code(413).send({ code: 'PAYLOAD_TOO_LARGE', message: 'Ukuran data melebihi batas permintaan.' });
+      }
       return reply.code(400).send({ code: 'VALIDATION_ERROR', message: 'Format permintaan tidak valid.' });
     }
     request.log.error({ errorCode: (error as { code?: string })?.code }, 'Request failed');
@@ -43,7 +46,7 @@ export async function createApp(db: Pool, logging = false) {
   app.register(async (api) => {
     api.get('/health/ready', async (_request, reply) => {
       try {
-        await db.query('SELECT id FROM faculties LIMIT 1');
+        await db.query('SELECT (SELECT id FROM faculties LIMIT 1), (SELECT student_id FROM student_photos LIMIT 1)');
         return reply.code(204).send();
       } catch {
         return reply.code(503).send({ code: 'UNAVAILABLE', message: 'Layanan belum siap.' });

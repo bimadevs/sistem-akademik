@@ -2,7 +2,6 @@
   "expo": {
     "name": "Akademik UBD",
     "slug": "sistem-akademik",
-    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/ubd-icon.png",
     "scheme": "sistemakademik",
@@ -11,6 +10,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "versionCode": 100,
       "adaptiveIcon": {
         "backgroundColor": "#FAF7F2",
         "foregroundImage": "./assets/images/ubd-adaptive.png"
@@ -37,6 +37,7 @@
         }
       ],
       "expo-secure-store",
+      ["expo-image-picker", { "cameraPermission": false, "microphonePermission": false }],
       "expo-sharing"
     ],
     "experiments": {

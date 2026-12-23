@@ -5,7 +5,7 @@ export type Faculty = { id: string; name: string };
 export type Gender = 'PRIA' | 'WANITA';
 export type Student = {
   id: string; nim: string; name: string; gender: Gender; faculty: Faculty;
-  createdAt: string; updatedAt: string; revision: number;
+  createdAt: string; updatedAt: string; revision: number; photoRevision: number | null;
 };
 export type StudentPage = { items: Student[]; total: number; page: number; pageSize: number };
 export type Statistics = {
@@ -15,7 +15,7 @@ export type Statistics = {
 };
 export type Report = {
   generatedAt: string; total: number; faculty: Faculty | null;
-  rows: Pick<Student, 'nim' | 'name' | 'gender' | 'faculty'>[];
+  rows: (Pick<Student, 'nim' | 'name' | 'gender' | 'faculty'> & { photoBase64: string | null })[];
 };
 
 export const apiBase = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '') ||

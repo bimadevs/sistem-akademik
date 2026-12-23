@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { AppCredit } from '@/components/academic/app-credit';
 import { Brand, Button, Copy, Field, Heading, Message, Screen } from '@/components/academic/ui';
 import { ApiError, describe, request } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -60,6 +61,7 @@ export function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
           disabled={!username.trim() || !password || (register && !invitationCode.trim())} />
         {!register && <Button variant="outline" label="Daftar dengan undangan" onPress={() => router.push('/daftar')} />}
       </View>
+      {!register && <AppCredit />}
     </Screen>
   );
 }

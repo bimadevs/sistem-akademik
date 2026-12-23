@@ -4,6 +4,7 @@ import { performance } from 'node:perf_hooks';
 import { after, before, test } from 'node:test';
 
 import type { FastifyInstance, InjectOptions } from 'fastify';
+import sharp from 'sharp';
 import { createApp } from '../src/app.ts';
 import { connect, digest, migrate } from '../src/db.ts';
 import { issueInvitation, seedDemo } from '../src/operations.ts';
@@ -42,7 +43,7 @@ before(async () => {
   assert.ok(names.every((name) => name === target!.slice(1)), 'Database pengujian harus cocok dengan konfigurasi');
   await migrate(owner);
   await migrate(owner);
-  await owner.query('TRUNCATE staff_sessions, staff_invitations, staff_accounts, students');
+  await owner.query('TRUNCATE staff_sessions, staff_invitations, staff_accounts, students, student_photos');
   await owner.query("DELETE FROM faculties WHERE name <> 'Sains dan Teknologi'");
   app = await createApp(receiver);
 });
@@ -157,6 +158,78 @@ test('QA-09 sampai QA-12 dan QA-14 — pagination, statistik, snapshot, target l
   const p95 = durations[Math.ceil(durations.length * 0.95) - 1];
   console.log(`QA-14 HTTP lokal, 1.000 mahasiswa, 5 permintaan paralel: p95 ${p95.toFixed(1)} ms`);
   assert.ok(p95 <= 1000);
+});
+
+test('QA-19 dan QA-20 — foto privat, simpan atomik, dan snapshot laporan', options, async () => {
+  const makeImage = (background: string) => sharp({ create: { width: 680, height: 540, channels: 3, background } })
+    .withMetadata({ orientation: 6 }).jpeg().toBuffer();
+  const original = (await makeImage('#aa4422')).toString('base64');
+  const replacement = (await makeImage('#2244aa')).toString('base64');
+  const body = { nim: '00000000000000000000000000000019', name: 'Mahasiswa Foto', gender: 'PRIA', facultyId: science };
+
+  for (const photoBase64 of ['abcd', '/9j/', 'a'.repeat(710_000)]) {
+    const invalid = await call('POST', '/students', { ...body, photoBase64 }, token);
+    assert.equal(invalid.statusCode, 400);
+  }
+  const oversized = { ...body, photoBase64: 'a'.repeat(730_000) };
+  assert.equal((await call('POST', '/students', oversized)).statusCode, 401);
+  assert.equal((await call('POST', '/students', oversized, token)).statusCode, 413);
+  assert.equal((await call('GET', `/students?q=${body.nim}`, undefined, token)).json().total, 0);
+
+  const created = await call('POST', '/students', { ...body, photoBase64: original }, token);
+  assert.equal(created.statusCode, 201);
+  const { id, photoRevision } = created.json();
+  const path = `/students/${id}`;
+  assert.equal(photoRevision, 1);
+  assert.equal((await call('GET', `${path}/photo`)).statusCode, 401);
+  const signIn = () => call('POST', '/auth/login', { username, password });
+  const revoked = (await signIn()).json().token;
+  await call('POST', '/auth/logout', {}, revoked);
+  assert.equal((await call('GET', `${path}/photo`, undefined, revoked)).statusCode, 401);
+  const expired = (await signIn()).json().token;
+  await owner.query("UPDATE staff_sessions SET created_at = now() - interval '2 days', expires_at = now() - interval '1 day' WHERE token_digest = $1", [digest(expired)]);
+  assert.equal((await call('GET', `${path}/photo`, undefined, expired)).statusCode, 401);
+
+  const photo = await call('GET', `${path}/photo`, undefined, token);
+  assert.equal(photo.headers['cache-control'], 'no-store');
+  const metadata = await sharp(Buffer.from(photo.json().photoBase64, 'base64')).metadata();
+  assert.equal(metadata.format, 'jpeg');
+  assert.equal(metadata.width, 512);
+  assert.equal(metadata.height, 512);
+  assert.equal(metadata.exif, undefined);
+  const listItem = (await call('GET', `/students?q=${body.nim}`, undefined, token)).json().items[0];
+  assert.equal(listItem.photoRevision, 1);
+  assert.ok(!('photoBase64' in listItem));
+
+  const reportPath = `/reports/students?facultyId=${science}`;
+  const report = (await call('GET', reportPath, undefined, token)).json();
+  const readSnapshot = (snapshot: typeof report) => snapshot.rows.find((row: { nim: string }) => row.nim === body.nim);
+  const thumbnail = (await call('GET', `${path}/photo?size=thumbnail`, undefined, token)).json().photoBase64;
+  assert.equal(readSnapshot(report).photoBase64, thumbnail);
+  assert.equal((await sharp(Buffer.from(thumbnail, 'base64')).metadata()).width, 112);
+  assert.ok(report.rows.some((row: { photoBase64: string | null }) => row.photoBase64 === null));
+
+  const invalid = await call('PATCH', path, { revision: 1, name: 'Nama tidak boleh tersimpan', photoBase64: '/9j/' }, token);
+  assert.equal(invalid.statusCode, 400);
+  assert.equal((await call('GET', path, undefined, token)).json().name, body.name);
+  assert.equal((await call('GET', `${path}/photo`, undefined, token)).json().photoBase64, photo.json().photoBase64);
+
+  const attempts = await Promise.all(['Foto baru A', 'Foto baru B'].map((name) =>
+    call('PATCH', path, { revision: 1, name, photoBase64: replacement }, token)));
+  assert.deepEqual(attempts.map((response) => response.statusCode).sort(), [200, 409]);
+  const winner = attempts.find((response) => response.statusCode === 200)!.json();
+  assert.equal(winner.photoRevision, 2);
+  const changed = readSnapshot((await call('GET', reportPath, undefined, token)).json());
+  assert.equal(changed.name, winner.name);
+  assert.notEqual(changed.photoBase64, thumbnail);
+  assert.equal(readSnapshot(report).photoBase64, thumbnail);
+  const retained = await call('PATCH', path, { revision: 2, name: 'Masih memiliki foto' }, token);
+  assert.equal(retained.json().photoRevision, 2);
+  const removed = await call('PATCH', path, { revision: 3, photoBase64: null }, token);
+  assert.equal(removed.statusCode, 200, removed.body);
+  assert.equal(removed.json().photoRevision, null);
+  assert.equal((await call('GET', `${path}/photo`, undefined, token)).statusCode, 404);
+  assert.equal(readSnapshot((await call('GET', reportPath, undefined, token)).json()).photoBase64, null);
 });
 
 test('QA-17 — penambahan fakultas, nama ganda, dan pilihan mahasiswa', options, async () => {

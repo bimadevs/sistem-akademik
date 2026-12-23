@@ -10,6 +10,7 @@ Urutan berikut menghubungkan peran, kontrak, UI, dan bukti uji. Status implement
 | 4. Petugas menavigasi dan meninjau | Implementasikan statistik. Gunakan daftar dan detail untuk fakultas, riwayat, dan kartu. | GIF asli, versi diam, enam pintasan, kartu, statistik, dan tiga tab. | QA-05, QA-10, QA-13. |
 | 5. Petugas menyerahkan laporan | Implementasikan dataset laporan dari satu pembacaan. | Filter, pratinjau, pembentukan PDF, cetak, dan bagikan. | QA-11, QA-12, QA-15. |
 | 6. Siapkan demonstrasi dan rilis | Verifikasi kontrak, target latensi, cadangan, dan migrasi lingkungan uji. | Lint, typecheck, uji build Android, dan demonstrasi dari sesi baru. | QA-14, QA-16, dan bukti akhir di rencana pengujian. |
+| 7. Petugas mengelola foto mahasiswa | Simpan JPEG privat dengan transaksi dan revisi mahasiswa, lalu sertakan gambar kecil dalam snapshot laporan. | Pemilih galeri, pratinjau draf, siluet, dan foto dari snapshot pada pratinjau serta PDF. | QA-19 dan QA-20. |
 
 Perubahan kebutuhan dicatat lebih dulu di PRD atau dokumen pemiliknya. Jika dampaknya melewati batas Android–API, perbarui kontrak OpenAPI dan skenario penerimaan bersama. Bukti implementasi dicatat pada kasus QA terkait. [Rencana Pengujian](TEST-PLAN.md)
 
@@ -20,3 +21,4 @@ Perubahan kebutuhan dicatat lebih dulu di PRD atau dokumen pemiliknya. Jika damp
 - Emulator Android menjalankan pendaftaran, login ke API, pencarian NIM, buka detail, dan pembentukan PDF. Peralihan ke Beranda setelah login mendapat perbaikan tersendiri dan masuk pemeriksaan APK demo.
 - PDF contoh berisi 54 catatan fiktif dari PostgreSQL. Keempat halaman A4 telah diperiksa untuk nomor halaman, header tabel, dan jumlah NIM. [PDF contoh](../artifacts/Laporan-Mahasiswa-contoh.pdf)
 - Persiapan production meliputi profil build HTTPS dan panduan operasi. Uji database eksternal, pemulihan cadangan, serta rilis production mengikuti lingkungan production saat tersedia.
+- Bukti QA-19 dan QA-20 mencakup akses foto, koreksi serentak, snapshot laporan, serta isi cadangan pada PostgreSQL 18.7. Emulator Android API 31 dengan Expo Go 58.0.7 menjalankan pemilihan, penggantian, dan penghapusan foto, menampilkan foto pada detail dan kartu, serta membuka dialog Cetak dan Bagikan PDF. PDF Android berisi 22 baris dalam dua halaman A4, dengan JPEG tertanam, kepala tabel berulang, dan nomor halaman. PDF uji Chromium berisi 54 baris dengan nama, fakultas, dan NIM panjang.

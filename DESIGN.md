@@ -102,6 +102,7 @@ Gunakan perbedaan tonal, ruang, dan pemisah untuk menunjukkan struktur. Daftar m
 | Statistik | Letakkan total paling atas. Tampilkan angka, label, dan unit pada rincian. Legenda atau label tetap cukup untuk membaca grafik saat warna sulit dibedakan. |
 | Umpan balik | Gunakan skeleton dengan tinggi mendekati isi untuk pemuatan daftar. Kesalahan jaringan memakai pesan dan aksi Coba lagi di layar. Gunakan snackbar untuk konfirmasi singkat dan dialog Material untuk keputusan yang benar-benar menghentikan alur. |
 | Kartu Mahasiswa | Gunakan satu panel dengan urutan nama, NIM, fakultas. Kartu tetap terbaca pada skala font besar. |
+| Foto mahasiswa | Gunakan avatar bundar berukuran 40 dp pada daftar, 48 dp pada pratinjau laporan, dan 88 dp pada formulir, detail, serta kartu. Gunakan siluet profil netral saat foto tidak tersedia. Foto PDF tetap terbaca pada kolom 16 mm. |
 
 ### Logo UBD
 

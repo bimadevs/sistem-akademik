@@ -3,6 +3,7 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, Pressable, View, useWindowDimensions } from 'react-native';
 
+import { AppCredit } from '@/components/academic/app-credit';
 import { usePalette } from '@/components/academic/theme';
 import { AppIcon, Brand, Copy, IconButton, Message, Screen, type IconName } from '@/components/academic/ui';
 import { describe } from '@/lib/api';
@@ -89,6 +90,7 @@ export function Home() {
           </Pressable>
         ))}
       </View>
+      <AppCredit />
     </Screen>
   );
 }

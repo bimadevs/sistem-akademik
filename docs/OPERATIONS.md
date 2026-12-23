@@ -88,6 +88,8 @@ GitHub Actions membangun kedua image untuk Linux AMD64 dan ARM64. Versi yang lol
 
 Cadangkan database sebelum memperbarui stack yang sudah berisi data. Contoh ini membuat dump kustom dengan izin file privat. Simpan hasilnya di lokasi cadangan yang terpisah dari server dan uji pemulihannya di lingkungan lain.
 
+Foto mahasiswa ikut dalam cadangan PostgreSQL. Terapkan migrasi dan izin runtime `student_photos` sebelum menjalankan API baru. Untuk deployment eksternal yang mengelola izin sendiri, beri role API `SELECT`, `INSERT`, `UPDATE`, dan `DELETE` khusus pada tabel foto. Build Android lama memerlukan build baru untuk memuat modul pemilih dan pemroses foto.
+
 ```sh
 umask 077
 docker compose exec -T db sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U postgres -d ubd_academic -Fc' > "akademik-$(date +%Y%m%d-%H%M%S).dump"
@@ -96,6 +98,14 @@ docker compose up -d --wait
 ```
 
 Volume `postgres_data` berisi data aplikasi. Gunakan `docker compose stop` untuk menghentikan layanan. Perintah `docker compose down -v` menghapus volume database dan datanya. Jika subnet `172.31.253.0/28` bertabrakan dengan jaringan server, sesuaikan subnet, alamat proxy di `compose.yaml`, dan alamat konektor Docker pada langkah 3.
+
+### Rilis APK dan image berversi
+
+Ikuti kebijakan versi di [AGENTS.md](../AGENTS.md). Push commit rilis ke `master`, lalu push tag beranotasi `vMAJOR.MINOR.PATCH` yang sama dengan versi di `package.json`. Workflow **Build Android APK and publish release** akan membangun APK produksi, memverifikasi versi native dan tanda tangan, membangun serta menguji kedua image Docker, lalu menerbitkan APK dan checksum SHA-256 ke GitHub Release. Halaman rilis mengikuti akses repositori. APK produksi memakai API HTTPS `https://expo.bimadev.my.id/api/v1`.
+
+Gunakan tag yang sama untuk `API_IMAGE` dan `POSTGRES_IMAGE` ketika memasang versi tertentu. Siapkan backup dan jalankan prosedur pembaruan Compose sebelum membagikan APK yang membutuhkan perubahan API. Rilis GitHub dan penerbitan image tidak memasang image ke server.
+
+GitHub Actions membaca `ANDROID_RELEASE_KEYSTORE_BASE64` dan `ANDROID_RELEASE_KEYSTORE_PASSWORD` untuk menandatangani APK produksi. Jaga salinan pemulihan keystore dan sandinya di penyimpanan privat terpisah. Pembaruan Android memerlukan kunci yang sama selama paket `app.sistemakademik.ubd` digunakan. Jika build gagal sebelum publikasi, periksa log lalu ulangi run pada tag yang sama selama commit tidak berubah. Jika perlu memperbaiki sumber setelah tag dibuat, buat versi baru.
 
 ## Kegagalan dan pemulihan
 

@@ -1,10 +1,8 @@
-name: Build Android demo APK
+name: Build Android APK and publish release
 
 on:
   push:
-    branches: [master]
-    paths:
-      - .github/workflows/android-apk.yml
+    tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
       api_url:
@@ -15,15 +13,36 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate release version and history
+        if: github.ref_type == 'tag'
+        run: node scripts/check-release.mjs "$GITHUB_REF_NAME"
+
   build:
+    needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     env:
-      APP_VARIANT: demo
-      EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.DEMO_API_URL }}
+      APP_VARIANT: ${{ github.ref_type == 'tag' && 'production' || 'demo' }}
+      EXPO_PUBLIC_API_URL: ${{ github.ref_type == 'tag' && 'https://expo.bimadev.my.id/api/v1' || inputs.api_url || vars.DEMO_API_URL }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -37,11 +56,12 @@ jobs:
           cache: gradle
           cache-dependency-path: package-lock.json
 
-      - name: Validate demo API URL
+      - name: Validate API URL
         run: |
           node <<'JS'
           const url = new URL(process.env.EXPO_PUBLIC_API_URL);
           if (!['http:', 'https:'].includes(url.protocol) ||
+              (process.env.APP_VARIANT === 'production' && url.protocol !== 'https:') ||
               url.pathname.replace(/\/$/, '') !== '/api/v1' ||
               url.username || url.password || url.search || url.hash) {
             throw new Error('Provide an HTTP(S) base URL ending in /api/v1 without credentials, a query, or a fragment.');
@@ -87,18 +107,72 @@ jobs:
         working-directory: android
         run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon --max-workers=2
 
-      - name: Verify and stage APK
+      - name: Sign, verify and stage APK
+        env:
+          KEYSTORE_BASE64: ${{ github.ref_type == 'tag' && secrets.ANDROID_RELEASE_KEYSTORE_BASE64 || '' }}
+          KEYSTORE_PASSWORD: ${{ github.ref_type == 'tag' && secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD || '' }}
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/release/app-release.apk artifacts/Akademik-UBD-demo.apk
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify artifacts/Akademik-UBD-demo.apk
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          if [ "$APP_VARIANT" = production ]; then
+            test -n "$KEYSTORE_BASE64" && test -n "$KEYSTORE_PASSWORD" || { echo 'Missing Android release signing secrets.'; exit 1; }
+            umask 077
+            release_keystore=$(mktemp "$RUNNER_TEMP/ubd-signing.XXXXXX")
+            trap 'rm -f "$release_keystore"' EXIT
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$release_keystore"
+            asset="Akademik-UBD-${GITHUB_REF_NAME}.apk"
+            "$tools/apksigner" sign --ks "$release_keystore" --ks-type PKCS12 --ks-key-alias akademik-ubd \
+              --ks-pass env:KEYSTORE_PASSWORD --out "artifacts/$asset" "$apk"
+            version_code=$(node -p "require('./app.json').expo.android.versionCode")
+            "$tools/aapt2" dump badging "artifacts/$asset" > "$RUNNER_TEMP/ubd-apk-badging"
+            grep -F "package: name='app.sistemakademik.ubd' versionCode='$version_code' versionName='${GITHUB_REF_NAME#v}'" \
+              "$RUNNER_TEMP/ubd-apk-badging"
+          else
+            asset=Akademik-UBD-demo.apk
+            cp "$apk" "artifacts/$asset"
+          fi
+          "$tools/apksigner" verify --print-certs "artifacts/$asset"
           cd artifacts
-          sha256sum Akademik-UBD-demo.apk > Akademik-UBD-demo.apk.sha256
+          sha256sum "$asset" > "$asset.sha256"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Akademik-UBD-demo
+          name: android-apk
           path: |
-            artifacts/Akademik-UBD-demo.apk
-            artifacts/Akademik-UBD-demo.apk.sha256
+            artifacts/*.apk
+            artifacts/*.apk.sha256
           if-no-files-found: error
+          overwrite: true
+
+  images:
+    if: github.ref_type == 'tag'
+    needs: version
+    uses: ./.github/workflows/api-image.yml
+    with:
+      version: ${{ github.ref_name }}
+    permissions:
+      contents: read
+      packages: write
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [build, images]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: artifacts
+      - name: Publish APK and checksum on GitHub Release
+        working-directory: artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          asset="Akademik-UBD-${GITHUB_REF_NAME}.apk"
+          sha256sum --check "$asset.sha256"
+          gh release create "$GITHUB_REF_NAME" "$asset" "$asset.sha256" \
+            --verify-tag --title "Akademik UBD ${GITHUB_REF_NAME}" --generate-notes

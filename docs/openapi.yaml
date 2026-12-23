@@ -168,6 +168,7 @@ paths:
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
         default: {$ref: '#/components/responses/Error'}
   /students/{id}:
     parameters:
@@ -198,6 +199,33 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /students/{id}/photo:
+    get:
+      operationId: getStudentPhoto
+      summary: Ambil JPEG privat dari mahasiswa yang memiliki foto
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+        - name: size
+          in: query
+          schema: {type: string, enum: [profile, thumbnail], default: profile}
+      responses:
+        '200':
+          description: JPEG saat ini, tanpa cache HTTP
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [photoBase64]
+                properties:
+                  photoBase64: {type: string, contentEncoding: base64, contentMediaType: image/jpeg, maxLength: 349528}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
         default: {$ref: '#/components/responses/Error'}
   /students/statistics:
     get:
@@ -257,12 +285,17 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [nim, name, gender, faculty]
+                      required: [nim, name, gender, faculty, photoBase64]
                       properties:
                         nim: {$ref: '#/components/schemas/Nim'}
                         name: {$ref: '#/components/schemas/StudentName'}
                         gender: {$ref: '#/components/schemas/Gender'}
                         faculty: {$ref: '#/components/schemas/Faculty'}
+                        photoBase64:
+                          description: JPEG kecil dari snapshot. Null jika mahasiswa belum memiliki foto.
+                          anyOf:
+                            - {type: string, contentEncoding: base64, contentMediaType: image/jpeg, maxLength: 16384}
+                            - {type: 'null'}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
@@ -309,6 +342,12 @@ components:
     StudentName: {type: string, minLength: 1, maxLength: 120}
     Gender: {type: string, enum: [PRIA, WANITA]}
     Revision: {type: integer, minimum: 1}
+    StudentPhotoUpload:
+      description: JPEG hingga 512 KiB setelah decoding, tanpa awalan data URI.
+      type: string
+      contentEncoding: base64
+      contentMediaType: image/jpeg
+      maxLength: 699052
     Faculty:
       type: object
       required: [id, name]
@@ -323,7 +362,7 @@ components:
         name: {type: string, minLength: 1, maxLength: 120}
     Student:
       type: object
-      required: [id, nim, name, gender, faculty, createdAt, updatedAt, revision]
+      required: [id, nim, name, gender, faculty, createdAt, updatedAt, revision, photoRevision]
       properties:
         id: {$ref: '#/components/schemas/Id'}
         nim: {$ref: '#/components/schemas/Nim'}
@@ -333,6 +372,11 @@ components:
         createdAt: {$ref: '#/components/schemas/Timestamp'}
         updatedAt: {$ref: '#/components/schemas/Timestamp'}
         revision: {$ref: '#/components/schemas/Revision'}
+        photoRevision:
+          description: Revisi saat foto disimpan. Null jika tidak memiliki foto.
+          anyOf:
+            - $ref: '#/components/schemas/Revision'
+            - {type: 'null'}
     StudentCreate:
       type: object
       additionalProperties: false
@@ -342,6 +386,7 @@ components:
         name: {$ref: '#/components/schemas/StudentName'}
         gender: {$ref: '#/components/schemas/Gender'}
         facultyId: {$ref: '#/components/schemas/Id'}
+        photoBase64: {$ref: '#/components/schemas/StudentPhotoUpload'}
     StudentUpdate:
       type: object
       additionalProperties: false
@@ -353,6 +398,11 @@ components:
         name: {$ref: '#/components/schemas/StudentName'}
         gender: {$ref: '#/components/schemas/Gender'}
         facultyId: {$ref: '#/components/schemas/Id'}
+        photoBase64:
+          description: String mengganti foto, null menghapus foto, dan field yang dihilangkan mempertahankan foto.
+          anyOf:
+            - $ref: '#/components/schemas/StudentPhotoUpload'
+            - {type: 'null'}
     Error:
       type: object
       required: [code, message]
@@ -369,6 +419,7 @@ components:
             - FACULTY_EXISTS
             - NIM_EXISTS
             - STALE_REVISION
+            - PAYLOAD_TOO_LARGE
             - RATE_LIMITED
             - UNAVAILABLE
             - INTERNAL_ERROR

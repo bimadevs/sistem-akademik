@@ -116,7 +116,7 @@ function sessionDigest(request: FastifyRequest) {
 }
 
 export async function protectedRoutes(app: FastifyInstance, db: Pool) {
-  app.addHook('preHandler', async (request) => {
+  app.addHook('onRequest', async (request) => {
     const { rowCount } = await db.query(
       'SELECT 1 FROM staff_sessions WHERE token_digest = $1 AND revoked_at IS NULL AND expires_at > now()',
       [sessionDigest(request)],

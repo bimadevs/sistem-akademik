@@ -31,8 +31,10 @@ Rilis berhasil jika petugas dapat mendaftar dari undangan, mencatat mahasiswa, m
 | FR-07 | Kartu Mahasiswa | Petugas memilih mahasiswa untuk melihat kartu berisi nama, NIM, dan fakultas. |
 | FR-08 | Riwayat Pendataan | Daftar diurutkan dari waktu pencatatan terbaru dan tiap baris dapat dibuka. |
 | FR-09 | Statistik | Tampil jumlah keseluruhan dan rincian menurut fakultas serta jenis kelamin. |
-| FR-10 | Laporan | Petugas memilih semua fakultas atau satu fakultas. Pratinjau dan PDF A4 memakai pilihan yang sama. |
+| FR-10 | Laporan | Petugas memilih semua fakultas atau satu fakultas. Pratinjau dan PDF A4 memakai snapshot yang sama dan selalu menampilkan kolom foto. |
 | FR-11 | Lingkungan database | Development memakai PostgreSQL lokal. Deployment server menyediakan PostgreSQL persisten dan API dalam satu stack Docker, dengan akses Android melalui Cloudflare Tunnel. Backend juga mendukung PostgreSQL eksternal melalui TLS. |
+| FR-12 | Foto mahasiswa | Petugas dapat memilih foto opsional dari galeri saat menambah data, serta mengganti atau menghapusnya saat mengoreksi data. Daftar, riwayat, detail, kartu, dan laporan memakai siluet profil saat foto belum tersedia. |
+| FR-13 | Identitas dan distribusi versi | Masuk dan Beranda menampilkan versi build serta kredit Build by BimaDev yang membuka situs pengembang. APK bertanda tangan dapat diunduh dari GitHub Release oleh pengguna yang memiliki akses. |
 
 Cakupan akademik rilis pertama adalah pendataan mahasiswa dan pelaporan. Kartu merupakan tampilan referensi bagi petugas. Jadwal, nilai, prestasi, dan pembayaran berada di luar cakupan.
 

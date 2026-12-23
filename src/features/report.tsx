@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { FlatList, Platform, View } from 'react-native';
 
 import { Select } from '@/components/academic/choices';
+import { StudentAvatar } from '@/components/academic/student-avatar';
 import { usePalette } from '@/components/academic/theme';
 import { Button, Copy, Heading, Loading, Message, Screen } from '@/components/academic/ui';
 import { describe, genderLabel, type Report } from '@/lib/api';
@@ -85,10 +86,13 @@ export function ReportScreen() {
             ListEmptyComponent={<Message text="Belum ada data yang bisa dicetak untuk cakupan ini." />}
             ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: palette.divider }} />}
             renderItem={({ item, index }) => (
-              <View style={{ gap: 3, paddingVertical: 12 }}>
-                <Copy kind="label">{index + 1}. {item.name}</Copy>
-                <Copy tone="secondary">{item.nim} · {genderLabel(item.gender)}</Copy>
-                <Copy kind="caption" tone="secondary">{item.faculty.name}</Copy>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
+                <StudentAvatar photo={item.photoBase64} size={48} label="Foto mahasiswa" />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Copy kind="label">{index + 1}. {item.name}</Copy>
+                  <Copy tone="secondary">{item.nim} · {genderLabel(item.gender)}</Copy>
+                  <Copy kind="caption" tone="secondary">{item.faculty.name}</Copy>
+                </View>
               </View>
             )}
           />

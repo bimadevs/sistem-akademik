@@ -6,8 +6,8 @@ import { usePalette } from './theme';
 
 export type Option = { value: string; label: string };
 
-export function Choices({ options, value, onChange }: {
-  options: Option[]; value: string; onChange: (value: string) => void;
+export function Choices({ options, value, onChange, disabled }: {
+  options: Option[]; value: string; onChange: (value: string) => void; disabled?: boolean;
 }) {
   const palette = usePalette();
   return (
@@ -15,7 +15,8 @@ export function Choices({ options, value, onChange }: {
       {options.map((option) => {
         const selected = value === option.value;
         return (
-          <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+          <Pressable key={option.value} accessibilityRole="radio" disabled={disabled}
+            accessibilityState={{ checked: selected, disabled }}
             android_ripple={{ color: palette.selected }} onPress={() => onChange(option.value)}
             style={{
               minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 8,
