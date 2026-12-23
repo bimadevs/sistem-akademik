@@ -105,7 +105,7 @@ Ikuti kebijakan versi di [AGENTS.md](../AGENTS.md). Push commit rilis ke `master
 
 Gunakan tag yang sama untuk `API_IMAGE` dan `POSTGRES_IMAGE` ketika memasang versi tertentu. Siapkan backup dan jalankan prosedur pembaruan Compose sebelum membagikan APK yang membutuhkan perubahan API. Rilis GitHub dan penerbitan image tidak memasang image ke server.
 
-GitHub Actions membaca `ANDROID_RELEASE_KEYSTORE_BASE64` dan `ANDROID_RELEASE_KEYSTORE_PASSWORD` untuk menandatangani APK produksi. Jaga salinan pemulihan keystore dan sandinya di penyimpanan privat terpisah. Pembaruan Android memerlukan kunci yang sama selama paket `app.sistemakademik.ubd` digunakan. Jika build gagal sebelum publikasi, periksa log lalu ulangi run pada tag yang sama selama commit tidak berubah. Jika perlu memperbaiki sumber setelah tag dibuat, buat versi baru.
+GitHub Actions membaca `ANDROID_RELEASE_KEYSTORE_BASE64` dan `ANDROID_RELEASE_KEYSTORE_PASSWORD` untuk menandatangani APK produksi. Jaga salinan pemulihan keystore dan sandinya di penyimpanan privat terpisah. Pembaruan Android memerlukan kunci yang sama selama paket `app.sistemakademik.ubd` digunakan. Jika build gagal sebelum publikasi, periksa log lalu ulangi job yang gagal. Jika yang perlu diperbaiki hanya workflow, jalankan **Build Android APK and publish release** dari `master` dengan input `release_tag` berisi tag asli. Workflow tetap memakai sumber dari commit yang ditandai. Buat versi baru jika sumber rilis perlu dikoreksi setelah tag dibuat.
 
 ## Kegagalan dan pemulihan
 

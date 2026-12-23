@@ -14,6 +14,10 @@ on:
         description: Verified application release tag
         type: string
         required: true
+      source_sha:
+        description: Verified source commit to build
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -26,6 +30,7 @@ concurrency:
 env:
   IMAGE: ghcr.io/${{ github.repository }}-api
   DB_IMAGE: ghcr.io/${{ github.repository }}-db
+  SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
 
 jobs:
   publish:
@@ -34,6 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ env.SOURCE_SHA }}
           persist-credentials: false
 
       - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
@@ -55,10 +61,10 @@ jobs:
           context: ./server
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
+          tags: ${{ env.IMAGE }}:sha-${{ env.SOURCE_SHA }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ env.SOURCE_SHA }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -69,10 +75,10 @@ jobs:
           context: ./deploy/db
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ env.DB_IMAGE }}:sha-${{ github.sha }}
+          tags: ${{ env.DB_IMAGE }}:sha-${{ env.SOURCE_SHA }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ env.SOURCE_SHA }}
           cache-from: type=gha,scope=database
           cache-to: type=gha,scope=database,mode=max
 
@@ -165,7 +171,7 @@ jobs:
           false
 
       - name: Promote verified images to latest
-        if: github.ref == 'refs/heads/master'
+        if: github.ref == 'refs/heads/master' && inputs.version == ''
         env:
           IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
           DB_DIGEST: ${{ steps.db.outputs.digest }}
@@ -180,7 +186,7 @@ jobs:
           IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
           DB_DIGEST: ${{ steps.db.outputs.digest }}
         run: |
-          test "$VERSION" = "$GITHUB_REF_NAME"
+          [[ "$VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           for image in "$DB_IMAGE" "$IMAGE"; do
             if docker buildx imagetools inspect "${image}:${VERSION}" >/dev/null 2>&1; then
               published=$(docker buildx imagetools inspect "${image}:${VERSION}" | awk '$1 == "Digest:" { print $2; exit }')

@@ -7,41 +7,58 @@ on:
     inputs:
       api_url:
         description: API base URL reachable by the Android device, including /api/v1
-        required: true
+        required: false
+        type: string
+      release_tag:
+        description: Retry publication from an existing release tag, such as v0.1.0
+        required: false
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-apk-${{ github.ref }}
+  group: android-apk-${{ inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   version:
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      sha: ${{ steps.version.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.release_tag || github.ref }}
           fetch-depth: 0
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - name: Validate release version and history
-        if: github.ref_type == 'tag'
-        run: node scripts/check-release.mjs "$GITHUB_REF_NAME"
+        id: version
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+        run: |
+          if [ -n "$RELEASE_TAG" ]; then
+            [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+            git fetch origin "+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+            node scripts/check-release.mjs "$RELEASE_TAG"
+          fi
+          printf 'tag=%s\nsha=%s\n' "$RELEASE_TAG" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   build:
     needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     env:
-      APP_VARIANT: ${{ github.ref_type == 'tag' && 'production' || 'demo' }}
-      EXPO_PUBLIC_API_URL: ${{ github.ref_type == 'tag' && 'https://expo.bimadev.my.id/api/v1' || inputs.api_url || vars.DEMO_API_URL }}
+      RELEASE_TAG: ${{ needs.version.outputs.tag }}
+      APP_VARIANT: ${{ needs.version.outputs.tag != '' && 'production' || 'demo' }}
+      EXPO_PUBLIC_API_URL: ${{ needs.version.outputs.tag != '' && 'https://expo.bimadev.my.id/api/v1' || inputs.api_url || vars.DEMO_API_URL }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.version.outputs.sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@v4
@@ -109,8 +126,8 @@ jobs:
 
       - name: Sign, verify and stage APK
         env:
-          KEYSTORE_BASE64: ${{ github.ref_type == 'tag' && secrets.ANDROID_RELEASE_KEYSTORE_BASE64 || '' }}
-          KEYSTORE_PASSWORD: ${{ github.ref_type == 'tag' && secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD || '' }}
+          KEYSTORE_BASE64: ${{ needs.version.outputs.tag != '' && secrets.ANDROID_RELEASE_KEYSTORE_BASE64 || '' }}
+          KEYSTORE_PASSWORD: ${{ needs.version.outputs.tag != '' && secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD || '' }}
         run: |
           mkdir -p artifacts
           apk=android/app/build/outputs/apk/release/app-release.apk
@@ -121,12 +138,12 @@ jobs:
             release_keystore=$(mktemp "$RUNNER_TEMP/ubd-signing.XXXXXX")
             trap 'rm -f "$release_keystore"' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$release_keystore"
-            asset="Akademik-UBD-${GITHUB_REF_NAME}.apk"
+            asset="Akademik-UBD-${RELEASE_TAG}.apk"
             "$tools/apksigner" sign --ks "$release_keystore" --ks-type PKCS12 --ks-key-alias akademik-ubd \
               --ks-pass env:KEYSTORE_PASSWORD --out "artifacts/$asset" "$apk"
             version_code=$(node -p "require('./app.json').expo.android.versionCode")
             "$tools/aapt2" dump badging "artifacts/$asset" > "$RUNNER_TEMP/ubd-apk-badging"
-            grep -F "package: name='app.sistemakademik.ubd' versionCode='$version_code' versionName='${GITHUB_REF_NAME#v}'" \
+            grep -F "package: name='app.sistemakademik.ubd' versionCode='$version_code' versionName='${RELEASE_TAG#v}'" \
               "$RUNNER_TEMP/ubd-apk-badging"
           else
             asset=Akademik-UBD-demo.apk
@@ -146,18 +163,19 @@ jobs:
           overwrite: true
 
   images:
-    if: github.ref_type == 'tag'
+    if: needs.version.outputs.tag != ''
     needs: version
     uses: ./.github/workflows/api-image.yml
     with:
-      version: ${{ github.ref_name }}
+      version: ${{ needs.version.outputs.tag }}
+      source_sha: ${{ needs.version.outputs.sha }}
     permissions:
       contents: read
       packages: write
 
   release:
-    if: github.ref_type == 'tag'
-    needs: [build, images]
+    if: needs.version.outputs.tag != ''
+    needs: [version, build, images]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -171,8 +189,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
         run: |
-          asset="Akademik-UBD-${GITHUB_REF_NAME}.apk"
+          asset="Akademik-UBD-${RELEASE_TAG}.apk"
           sha256sum --check "$asset.sha256"
-          gh release create "$GITHUB_REF_NAME" "$asset" "$asset.sha256" \
-            --verify-tag --title "Akademik UBD ${GITHUB_REF_NAME}" --generate-notes
+          gh release create "$RELEASE_TAG" "$asset" "$asset.sha256" \
+            --verify-tag --title "Akademik UBD ${RELEASE_TAG}" --generate-notes
