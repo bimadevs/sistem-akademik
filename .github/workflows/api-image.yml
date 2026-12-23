@@ -59,6 +59,7 @@ jobs:
         env:
           API_IMAGE: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
         run: |
+          set -E
           trap 'docker logs academic-db; docker logs academic-api' ERR
           cert_dir="$(mktemp -d)"
           openssl req -x509 -newkey rsa:2048 -noenc -days 1 \
@@ -83,9 +84,17 @@ jobs:
             --env DATABASE_CA_CERT --env "DATABASE_URL=${db_url}" \
             --publish 127.0.0.1::3001 "${API_IMAGE}"
           address="$(docker port academic-api 3001/tcp)"
-          status="$(curl --silent --show-error --retry 10 --retry-connrefused \
-            --max-time 5 --output /dev/null --write-out '%{http_code}' "http://${address}/api/v1/health/ready")"
-          test "${status}" = 204
+          for attempt in {1..20}; do
+            status="$(curl --silent --max-time 4 --output /dev/null --write-out '%{http_code}' \
+              "http://${address}/api/v1/health/ready" || true)"
+            if [ "${status}" = 204 ]; then
+              echo 'API readiness returned HTTP 204 over a verified PostgreSQL TLS connection.'
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "API readiness failed with last HTTP status ${status}."
+          false
 
       - name: Promote verified image to latest
         if: github.ref == 'refs/heads/master'
