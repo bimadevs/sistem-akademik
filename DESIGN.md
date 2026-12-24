@@ -1,141 +1,191 @@
 ---
-name: Pendataan Mahasiswa UBD
-description: Standar visual Android untuk aplikasi pendataan mahasiswa internal Universitas Buddhi Dharma.
+name: Laporan Universitas
+description: Sistem desain Pendataan Mahasiswa Universitas Buddhi Dharma untuk Android dan PDF A4.
 colors:
-  canvas: "#FAF7F2"
+  canvas: "#F6F3F5"
   surface: "#FFFFFF"
-  ink: "#251D20"
-  ink-secondary: "#62545A"
-  primary: "#771E36"
+  ink: "#24191F"
+  secondary: "#64535D"
+  primary: "#662440"
   on-primary: "#FFFFFF"
-  selected: "#F3E2E8"
-  outline: "#806A73"
-  divider: "#E5D9DC"
-  accent: "#C49B48"
-  error: "#A32938"
-  success: "#246448"
-  dark-canvas: "#171214"
-  dark-surface: "#231A1E"
-  dark-ink: "#F7EFF1"
-  dark-ink-secondary: "#CEC0C5"
-  dark-primary: "#F2ADBF"
-  dark-on-primary: "#421024"
-  dark-selected: "#492534"
-  dark-outline: "#A68C96"
-  dark-divider: "#49393F"
-  dark-error: "#FFB3BA"
-  dark-success: "#93D5B0"
+  selected: "#F1E4EB"
+  outline: "#89737E"
+  divider: "#E8DDE3"
+  panel: "#48182E"
+  on-panel: "#FFF7FB"
+  panel-muted: "#EDD1DF"
+  error: "#A02C42"
+  success: "#21634C"
+  dark-canvas: "#171216"
+  dark-surface: "#231A21"
+  dark-ink: "#F9EFF5"
+  dark-secondary: "#D3BEC9"
+  dark-primary: "#F0AFCB"
+  dark-on-primary: "#41122A"
+  dark-selected: "#442839"
+  dark-outline: "#A48B98"
+  dark-divider: "#473541"
+  dark-panel: "#39192B"
+  dark-error: "#FFB4C3"
+  dark-success: "#95D9B7"
+typography:
+  brand: { fontFamily: Inter, fontSize: "36px", lineHeight: "42px", fontWeight: 700, letterSpacing: "-1.1px" }
+  title: { fontFamily: Inter, fontSize: "30px", lineHeight: "36px", fontWeight: 700, letterSpacing: "-0.8px" }
+  heading: { fontFamily: Inter, fontSize: "19px", lineHeight: "25px", fontWeight: 600 }
+  body: { fontFamily: Inter, fontSize: "16px", lineHeight: "24px", fontWeight: 400 }
+  label: { fontFamily: Inter, fontSize: "14px", lineHeight: "20px", fontWeight: 600 }
+  caption: { fontFamily: Inter, fontSize: "13px", lineHeight: "19px", fontWeight: 500 }
+  metric: { fontFamily: Inter, fontSize: "44px", lineHeight: "50px", fontWeight: 700, letterSpacing: "-1.2px", fontFeature: '"tnum"' }
+rounded:
+  control: "14px"
+  surface: "18px"
+  panel: "20px"
+  icon-button: "24px"
+spacing:
+  control-gap: "8px"
+  field-inset: "12px"
+  surface-inset: "16px"
+  frame-gap: "20px"
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    padding: "12px 16px"
+  button-tonal:
+    backgroundColor: "{colors.selected}"
+    textColor: "{colors.primary}"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    padding: "12px 16px"
+  button-outline:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.primary}"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    padding: "12px 16px"
+  field:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+  select:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    padding: "10px 12px"
+  choice-selected:
+    backgroundColor: "{colors.selected}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    padding: "8px 12px"
+  tab-selected:
+    backgroundColor: "{colors.selected}"
+    textColor: "{colors.primary}"
+    rounded: "{rounded.surface}"
+  surface-card:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.surface}"
+    padding: "{spacing.surface-inset}"
+  identity-panel:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.on-panel}"
+    rounded: "{rounded.panel}"
+    padding: "{spacing.frame-gap}"
 ---
 
-# Standar desain Android UBD
+# Design System · Laporan Universitas
 
 ## Overview
 
-**Arah visual · Identitas kampus, tata kerja Android.** Permukaan hangat dan marun UBD memberi kesan institusional. Tipografi, jarak, dan perataan membangun hierarki. Kesan premium berasal dari keterbacaan, respons sentuhan yang konsisten, serta transisi yang terkendali. Petugas harus bisa menemukan, mengoreksi, dan mencetak data dengan cepat.
+**Creative North Star · Laporan Universitas**
 
-Ekspresi visual bertumpu pada dua area, yaitu blok identitas di layar Masuk dan banner GIF di Beranda. Layar operasional memakai susunan Material 3 yang ringkas dan memberi ruang pada isi. Gunakan logo yang diberikan sebagai identitas UBD. Pakai ketiga gambar referensi untuk meninjau fungsi dan susunan. [Logo UBD](assets/logo-ubd.png) · [Login](assets/login.jpeg) · [Menu Utama](assets/menu-utama.jpeg) · [Data Mahasiswa](assets/datasiswa.jpeg)
+Bidang marun memberi titik awal yang jelas pada layar akses, Beranda, dan ringkasan hasil. Permukaan netral memberi ruang bagi nama, NIM, dan status dalam daftar panjang. Garis kop kampus menyatukan panel identitas Android dengan dokumen A4.
 
-Dokumen ini menetapkan warna, tipografi, tata letak, komponen, dan standar peninjauan. Rute, perilaku, serta keadaan layar mengikuti [Spesifikasi UX](docs/UX-SPEC.md). Cakupan mengikuti [PRD](docs/PRD.md).
+Komposisi mendahulukan pekerjaan yang sedang berlangsung. Pencarian tampil langsung di Beranda, label tetap terlihat saat mengisi formulir, dan informasi laporan muncul sebelum baris pratinjau.
+
+**Karakter utama**
+
+- Bidang identitas marun dengan garis kop yang ringan.
+- Hierarki Inter yang jelas untuk judul, data, dan label.
+- Susunan data yang konsisten dari layar Android ke PDF A4.
 
 ## Colors
 
-| Peran | Terang | Gelap | Penggunaan wajib |
-| --- | --- | --- | --- |
-| Latar | `canvas` | `dark-canvas` | Latar layar dan area gulir. |
-| Permukaan | `surface` | `dark-surface` | Bagian formulir, bilah navigasi, dan dialog. |
-| Teks utama / sekunder | `ink`, `ink-secondary` | `dark-ink`, `dark-ink-secondary` | Nama mahasiswa, judul, label, serta NIM dan metadata. |
-| Primer / teks di atasnya | `primary`, `on-primary` | `dark-primary`, `dark-on-primary` | Tombol utama, indikator fokus, dan tindakan berprioritas tinggi. |
-| Pilihan aktif | `selected` + `primary` | `dark-selected` + `dark-primary` | Tab aktif, filter terpilih, dan pilihan formulir. |
-| Batas / pemisah | `outline`, `divider` | `dark-outline`, `dark-divider` | Batas kontrol memakai outline. Pemisah baris memakai divider. |
-| Kesalahan / berhasil | `error`, `success` | `dark-error`, `dark-success` | Gabungkan warna dengan pesan atau ikon status. |
-| Aksen | `accent` | `accent` | Detail banner dan identitas visual. Emas bersifat dekoratif dan tidak membawa informasi. |
+Primer menandai tindakan utama, pilihan, dan fokus. Bidang pilihan memakai tint `selected`, sedangkan teks pilihan tetap memakai tinta atau primer menurut komponen. Bidang identitas memakai `panel`, `on-panel`, dan `panel-muted`. Kedua tema berbagi warna teks panel.
 
-Semua layar mengambil warna dari token semantik bersama. **Sejak demo pertama, tema aplikasi otomatis mengikuti mode terang atau gelap Android.** PDF menggunakan warna cetak tetap walau aplikasi sedang dalam tema gelap. Periksa kontras minimal **4,5:1** untuk teks normal dan **3:1** untuk ikon pembawa makna, batas kontrol yang diperlukan, serta indikator fokus.
+Gunakan `canvas` sebagai latar layar, `surface` sebagai bidang data, dan `divider` sebagai pemisah di dalamnya. `outline` menandai batas kontrol. Ikuti tema Android untuk antarmuka dan gunakan palet terang untuk PDF. Teks biasa memerlukan kontras 4,5:1. Batas kontrol penting dan indikator fokus memerlukan 3:1. Tampilkan label atau ikon bersama warna status.
 
 ## Typography
 
-Gunakan **Inter** sebagai keluarga utama dan Roboto sebagai fallback sistem. Aktifkan penskalaan font pengguna. Ukuran dan tinggi baris memakai `sp`, jarak dan ukuran komponen memakai `dp`. Diagram dan angka statistik memakai angka tabular bila tersedia dalam font yang dipilih.
+Android memakai Inter Regular, Medium, SemiBold, dan Bold yang dibundel aplikasi. Angka tabular membantu membaca NIM dan membandingkan jumlah. Ukuran teks di frontmatter ditulis dalam px untuk pertukaran token dan dibaca sebagai sp di Android. Pertahankan penskalaan teks sistem.
 
-| Peran | Ukuran / tinggi baris | Bobot | Pemakaian |
-| --- | --- | --- | --- |
-| Identitas | 32 / 38 sp | 700 | Judul layar Masuk dan konteks pembuka merek. |
-| Judul layar | 26 / 32 sp | 700 | Judul utama, sekali per layar. |
-| Judul bagian | 18 / 24 sp | 600 | Kelompok aksi dan bagian statistik. |
-| Isi dan input | 16 / 24 sp | 400 | Nama, nilai formulir, penjelasan, dan pesan penting. |
-| Label dan aksi | 14 / 20 sp | 600 | Tombol, pintasan, label kolom, dan filter. |
-| Metadata dan tab | 12 / 16 sp | 500 | NIM sekunder, waktu, dan tiga label tab. |
-| Metrik | 36 / 42 sp | 700 | Total mahasiswa pada Statistik. |
-
-Gunakan kapitalisasi kalimat dalam bahasa Indonesia. NIM ditampilkan lengkap. Nama panjang membungkus pada detail, kartu, serta laporan. Label pintasan boleh membungkus pada ukuran font besar. Beri ruang untuk teks dan ubah susunan sebelum mengecilkan huruf.
+| Peran | Penggunaan |
+| --- | --- |
+| `brand` | Judul pembuka pada panel identitas |
+| `title` | Judul layar |
+| `heading` | Judul bagian dan nama pada ringkasan |
+| `body` | Isi, isian, dan opsi |
+| `label` | Label formulir dan tindakan |
+| `caption` | NIM, metadata, dan pesan validasi |
+| `metric` | Jumlah mahasiswa pada ringkasan statistik |
 
 ## Layout
 
-- Gunakan skala jarak **4, 8, 12, 16, 20, 24, 32, 40 dp**. Insets konten horizontal 20 dp pada lebar 360–599 dp dan 16 dp di bawahnya. Jarak antarkelompok 24 dp dan jarak antarlabel dengan isian 8 dp. Posisikan batas awal judul, daftar, dan kelompok isian pada kolom yang sama.
-- Utamakan satu kolom pada ponsel. Gunakan bilah bawah untuk **Beranda**, **Mahasiswa**, dan **Laporan**. Pada lebar 600 dp ke atas, gunakan rail untuk tujuan yang sama dan pusatkan formulir sampai lebar 480 dp. Batas lebar konten utama 840 dp.
-- Beranda memakai kisi 3 × 2 selama setiap kolom setidaknya 96 dp dan seluruh label muat. Turunkan ke dua kolom atau satu bila skala font dan ruang menuntutnya. Susunan baca tetap kiri ke kanan dan atas ke bawah sesuai Spesifikasi UX. Seluruh area pintasan menerima sentuhan.
-- Terapkan inset status bar, navigasi sistem, cutout, dan keyboard. Pertahankan system Back dan dukung predictive Back pada Android dan stack yang mendukungnya. Tindakan penting dapat dijangkau saat keyboard terbuka dan konten memanjang.
-- Saat kembali dari detail, pulihkan pencarian, filter, dan posisi gulir. Pada pratinjau laporan, letakkan cakupan, total, dan tindakan PDF dalam satu kelompok. Baris pratinjau ponsel dapat disusun vertikal agar seluruh kolom bisa dibaca.
+Gunakan gutter 16 dp di bawah 360 dp, 20 dp mulai 360 dp, dan 32 dp mulai 600 dp. Lebar maksimal konten 840 dp dan formulir akses 480 dp. Sisakan ruang untuk inset sistem dan keyboard. Kontrol interaktif memiliki target sentuh minimal 48 dp. Dimensi tata letak di frontmatter mewakili dp pada Android.
+
+Identitas kampus mengawali Beranda, diikuti panel dengan tombol **Cari nama atau NIM**. Enam pintasan menyesuaikan jumlah kolom dengan lebar dan skala teks. Daftar mahasiswa, riwayat, dan pemilih kartu mendahulukan nama dan NIM. Formulir mahasiswa mengelompokkan foto opsional dan identitas. Detail dan kartu memberi ruang bagi nama panjang. Statistik menuliskan angka setiap kelompok di samping batang proporsional. Pratinjau laporan menempatkan cakupan, waktu, total, dan tindakan PDF sebelum baris yang memuat foto atau siluet. [Spesifikasi UX](docs/UX-SPEC.md)
+
+Pada layar sempit dengan teks besar, panel Beranda memakai peran judul yang lebih ringkas sambil tetap mengikuti skala sistem. Letakkan tindakan di bawah judul pada lebar di bawah 420 dp atau saat skala teks di atas 1,25. Bilah navigasi bawah mengikuti tinggi label dan inset sistem. Jaga input pencarian dan label tab tetap terbaca saat keyboard terbuka.
 
 ## Elevation & Depth
 
-Gunakan perbedaan tonal, ruang, dan pemisah untuk menunjukkan struktur. Daftar menggunakan satu permukaan berkesinambungan. Bayangan bawaan Material dipakai pada permukaan yang memang mengambang, seperti menu, dialog, atau sheet. Pertahankan aksi primer di lokasi yang sama ketika status berubah.
+Bidang marun membedakan identitas dari area kerja. Permukaan daftar, formulir, dan navigasi memakai latar tonal serta garis pemisah tanpa bayangan komponen. Pada kertas, garis kop marun dan kepala tabel bertint membentuk hierarki cetak.
 
 ## Shapes
 
-| Bentuk | Aturan |
-| --- | --- |
-| Radius 12 dp | Isian, tombol teks berisi, dan ubin pintasan. |
-| Radius 16 dp | Kartu identitas mahasiswa dan panel dengan batas jelas. |
-| Radius 20 dp | Banner Beranda, mengikuti bingkai media. |
-| Radius penuh | Filter ringkas dan indikator aktif pada bilah navigasi Material. |
-| Garis 1 dp | Batas isian dan pemisah daftar sesuai peran warna. |
+Tombol, input, dan pilihan berbagi radius 14 dp. Gunakan radius 18 dp untuk permukaan data dan 20 dp untuk panel identitas. Batas kontrol dan permukaan tipis. Bidang fokus input menebal menjadi 2 dp dan tetap mempertahankan posisi isi. Panel memotong gambar dekoratif sesuai sudutnya. Foto mahasiswa menggunakan bentuk lingkaran.
 
 ## Components
 
-| Komponen | Aturan |
-| --- | --- |
-| Tombol | Satu tindakan utama terlihat per konteks. Gunakan varian filled untuk **Masuk**, **Simpan**, atau **Siapkan PDF**. Gunakan tonal, outlined, atau text untuk tindakan pendamping. Tinggi visual minimal 48 dp. Saat memproses, pertahankan ukuran dan cegah kirim ganda. |
-| Isian | Label tetap terlihat dan contoh berfungsi sebagai bantuan. NIM memicu papan ketik digit. Kata sandi punya tombol tampil/sembunyikan dengan label TalkBack. Pesan kesalahan ditempatkan tepat di bawah isian terkait. |
-| Filter dan pilihan | Gunakan material picker atau sheet berlabel untuk fakultas. Gunakan radio atau kontrol pilihan tunggal untuk jenis kelamin. Aktif dan fokus terlihat melalui indikator tambahan selain warna. |
-| Baris mahasiswa | Seluruh baris dapat disentuh. Nama menjadi judul dan NIM tampil utuh di bawahnya. Tambahkan tanggal pada Riwayat Pendataan. Gunakan pemisah tipis dan umpan balik tekan bawaan. |
-| Ikon | Pilih satu keluarga ikon satu warna dengan ukuran 24 dp untuk aksi utama. Beri setiap ikon interaktif label visual atau nama aksesibel yang sesuai. Tab aktif boleh memakai varian isi dari keluarga yang sama. |
-| Statistik | Letakkan total paling atas. Tampilkan angka, label, dan unit pada rincian. Legenda atau label tetap cukup untuk membaca grafik saat warna sulit dibedakan. |
-| Umpan balik | Gunakan skeleton dengan tinggi mendekati isi untuk pemuatan daftar. Kesalahan jaringan memakai pesan dan aksi Coba lagi di layar. Gunakan snackbar untuk konfirmasi singkat dan dialog Material untuk keputusan yang benar-benar menghentikan alur. |
-| Kartu Mahasiswa | Gunakan satu panel dengan urutan nama, NIM, fakultas. Kartu tetap terbaca pada skala font besar. |
-| Foto mahasiswa | Gunakan avatar bundar berukuran 40 dp pada daftar, 48 dp pada pratinjau laporan, dan 88 dp pada formulir, detail, serta kartu. Gunakan siluet profil netral saat foto tidak tersedia. Foto PDF tetap terbaca pada kolom 16 mm. |
+### Tombol
 
-### Logo UBD
+Primer untuk tindakan utama, tonal untuk tindakan pendukung, dan outline untuk tindakan sekunder pada permukaan. Tinggi minimum 52 dp. Ikon pada tombol berukuran 20 dp. Tekanan dan keadaan sibuk memakai opasitas 0,78. Tombol nonaktif memakai opasitas 0,5. Indikator sibuk menggantikan posisi ikon sementara label tetap tampak.
 
-Gunakan PNG sumber berukuran 2.000 × 2.000 piksel dengan transparansi. Tampilkan dalam rasio 1:1, dengan warna asli serta seluruh kontur terlihat. Sediakan ruang kosong minimal **8 dp** di Masuk dan **4 dp** di Beranda. Logo berdampingan dengan nama universitas sebagai teks yang terbaca, sehingga TalkBack cukup membacakan nama itu satu kali. [Aset logo](assets/logo-ubd.png)
+### Input dan pilihan
 
-| Penempatan | Ukuran logo | Susunan |
-| --- | --- | --- |
-| Masuk | **64 × 64 dp** | Blok identitas di atas formulir. |
-| Beranda | **32 × 32 dp** | Header identitas, terpisah dari banner GIF. |
-| PDF A4 | **18 × 18 mm** | Kop di halaman awal, berdampingan dengan nama universitas. |
+Label berada di atas kontrol dan pesan kesalahan di bawahnya. Input dan pemilih memiliki tinggi minimum 52 dp. Batas input memakai warna primer saat fokus dan warna kesalahan saat validasi gagal. Pemilih membuka lembar bawah dan menerapkan tint saat terbuka. Opsi pada lembar memakai ikon radio, tinggi minimum 48 dp, dan penanda pilihan yang disampaikan ke TalkBack.
 
-### Banner GIF
+### Permukaan data dan status
 
-Gunakan satu **file GIF lokal** dengan bidang marun dan garis emas tipis yang bergerak membentuk lembar akademik abstrak. Ikuti satu motif visual. Tampilkan nama kampus atau judul sebagai teks native di sekitarnya. Rasio awal **5:2**, rekomendasi aset **900 × 360 piksel**, durasi total maksimal **2,5 detik**, dan target ukuran aset **≤ 1 MB**. Putar sekali setiap Beranda benar-benar dibuka. Perpindahan fokus atau render ulang tidak memulai ulang banner. Sediakan gambar diam dengan rasio sama untuk pengurangan gerakan atau kegagalan dekode.
+Permukaan menggunakan garis pemisah, ruang dalam 16 dp, dan jarak yang konsisten. Pesan kosong menjelaskan konteks. Pesan gangguan memberi tindakan ulang jika tersedia, dengan pengumuman status atau kesalahan melalui TalkBack.
 
-Pertahankan posisi dan kegunaan pintasan selama banner diputar. Hindari kilatan. Gerak antarmuka lain memakai transisi Material dan umpan balik keadaan, dengan target **150–250 ms**. Saat Android meminta pengurangan gerakan, gunakan pergantian instan untuk gerak kustom.
+### Navigasi
+
+Beranda, Mahasiswa, dan Laporan tampil pada bilah bawah, lalu berpindah ke sisi kiri mulai 600 dp. Tujuan aktif memakai bidang pilihan di balik ikon dan teks primer. Perpindahan tab langsung dan layar bertumpuk mengikuti transisi Android.
+
+### Panel identitas dan aset
+
+Panel memadukan teks terang di atas marun dengan garis kop dekoratif. Beranda memainkan GIF lokal satu kali dan memakai PNG sepadan jika pengurangan gerakan aktif atau GIF gagal dimuat. Aset GIF dan PNG adalah karya geometris orisinal yang dibuat secara terprogram untuk desain ini tanpa sumber eksternal. Gambar dekoratif dikecualikan dari TalkBack. Panel yang dianimasikan masuk dengan pudar 200 ms dan mengikuti preferensi pengurangan gerakan Android. [GIF Beranda](assets/images/academic-banner.gif) · [Gambar diam](assets/images/academic-banner-still.png)
+
+Emblem resmi UBD memakai aset yang sudah tersedia di repositori. Logo sumber dipakai pada laporan. Varian emblem aplikasi dipakai pada merek dan splash, sementara varian adaptif dipakai oleh peluncur Android. Pertahankan warna dan rasio logo. [Logo UBD](assets/logo-ubd.png) · [Emblem aplikasi](assets/images/ubd-emblem.png) · [Ikon adaptif](assets/images/ubd-adaptive.png)
 
 ### PDF A4
 
-Gunakan judul marun, latar putih, dan isi tinta gelap. Tata laporan mengikuti urutan yang sama dengan pratinjau. Rancang margin awal **15 mm**, teks tabel **10–11 pt**, dan titik awal kolom tetap. Bungkus nama panjang, ulangi kepala tabel saat berganti halaman, dan tampilkan nomor halaman. Status cetak atau berbagi tetap muncul dalam antarmuka Android. [Desain Sistem](docs/SYSTEM-DESIGN.md)
+Gunakan kertas putih A4 potret dengan margin 15 mm dan Arial 10 pt. Kop memakai logo 18 mm dan garis marun. Cakupan, waktu WIB, dan jumlah mahasiswa mengawali tabel. Pertahankan kolom nomor, foto, NIM, nama, jenis kelamin, serta fakultas. Foto atau siluet berdiameter 12 mm. Bungkus data panjang, ulangi kepala tabel, dan isi nomor halaman. Pratinjau dan PDF mengambil data serta foto dari snapshot yang sama. [Rencana pengujian](docs/TEST-PLAN.md)
 
 ## Do's and Don'ts
 
-### Kriteria implementasi
+### Do
 
-- **Utamakan fungsi.** Pertahankan satu pusat perhatian per layar. Pakai pola Material, permukaan datar, ikon konsisten, dan teks tindakan yang menyebut hasilnya.
-- **Pertahankan keterjangkauan.** Setiap kontrol menyediakan target minimal **48 × 48 dp**, dengan jarak minimal **8 dp** antartarget lepas. Baris bersebelahan menggunakan area sentuh yang terpisah dan pemisah visual. Gunakan label TalkBack, urutan fokus baca, serta umpan balik yang dapat dipahami tanpa mengandalkan warna.
-- **Jaga keadaan layar.** Periksa fokus, tekan, aktif, nonaktif, memuat, kosong, error, dan berhasil sesuai konteks. Pesan galat menjelaskan langkah berikutnya. Data dengan penyimpanan belum pasti tetap diperlakukan sebagai belum terkonfirmasi.
-- **Batasi dekorasi.** Tempatkan gerak khas dan aksen emas pada banner atau identitas. Gunakan ruang antarkelompok untuk hierarki. Tahan penggunaan gradien dekoratif, efek kaca, bayangan pekat, dan kartu bertumpuk pada layar kerja.
+- Gunakan jarak 16 dp pada permukaan data dan target sentuh minimal 48 dp.
+- Tampilkan cakupan, waktu WIB, dan total yang sama dalam pratinjau dan PDF.
+- Pertahankan keadaan akhir panel saat pengguna mengaktifkan pengurangan gerakan.
 
-### Bukti tinjauan Android
+### Don't
 
-1. Tinjau layar Masuk, Beranda, daftar dan pencarian, formulir dengan keyboard, detail, serta Laporan di emulator atau perangkat Android. Gunakan lebar **320, 360, dan 412 dp**. Jika layout rail digunakan, tinjau lagi pada **≥ 600 dp**.
-2. Periksa tema terang dan gelap, skala font **1,0×, 1,3×, dan 2,0×**, TalkBack, pengurangan gerakan, serta system Back. Nama, NIM, label, dan tombol tetap terbaca dan dapat dicapai. Perubahan susunan menjaga urutan fokus.
-3. Buktikan GIF lokal bergerak sekali dan versi diam tampil dalam mode pengurangan gerakan. Uji enam pintasan, tiga tab, keadaan gagal dan kosong, serta transisi ketika koneksi lambat.
-4. Cocokkan pratinjau dengan PDF A4 multipage. Periksa batas halaman, kepala tabel, nomor halaman, nama panjang, dan target cetak Android. Catat perangkat dan konfigurasi yang dipakai. [Rencana Pengujian](docs/TEST-PLAN.md)
+- Hindari penggunaan warna saja untuk menyampaikan pilihan atau kesalahan.
+- Hindari pemotongan nama atau NIM untuk memaksakan tinggi baris tetap.

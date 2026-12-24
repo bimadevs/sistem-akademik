@@ -2,7 +2,7 @@ import type { Report } from './api';
 
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
 const emptyPhoto = `<svg class="portrait" role="img" aria-label="Foto profil kosong" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <circle cx="12" cy="12" r="12" fill="#eee9eb"/><path fill="#62545a" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 18c0-2.7 5.3-4 8-4s8 1.3 8 4v2H4Z"/>
+  <circle cx="12" cy="12" r="12" fill="#f1e4eb"/><path fill="#64535d" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 18c0-2.7 5.3-4 8-4s8 1.3 8 4v2H4Z"/>
 </svg>`;
 
 function escape(value: string) {
@@ -37,9 +37,9 @@ export function buildReportHtml(report: Report, logoBase64: string) {
 
   const header = `<header><img alt="" src="data:image/png;base64,${escape(logoBase64)}"/>
     <div><div class="university">Universitas Buddhi Dharma</div><h1>Laporan Data Mahasiswa</h1></div></header>`;
-  const context = `<div class="context"><div>Cakupan: <strong>${escape(report.faculty?.name ?? 'Semua fakultas')}</strong></div>
-    <div>Dibuat: ${escape(dateTime.format(new Date(report.generatedAt)))} WIB</div>
-    <div>Jumlah mahasiswa: <strong>${report.total}</strong></div></div>`;
+  const context = `<dl class="context"><div><dt>Cakupan</dt><dd>${escape(report.faculty?.name ?? 'Semua fakultas')}</dd></div>
+    <div><dt>Dibuat</dt><dd>${escape(dateTime.format(new Date(report.generatedAt)))} WIB</dd></div>
+    <div><dt>Jumlah mahasiswa</dt><dd>${report.total}</dd></div></dl>`;
   const body = pages.map((page, index) => `
     <section>
       ${index === 0 ? header + context : '<div class="continued">Laporan Data Mahasiswa · UBD</div>'}
@@ -58,22 +58,26 @@ export function buildReportHtml(report: Report, logoBase64: string) {
     <style>
       @page { size: A4 portrait; margin: 15mm; }
       * { box-sizing: border-box; }
-      html, body { margin: 0; padding: 0; color: #251d20; background: #fff; }
+      html, body { margin: 0; padding: 0; color: #24191f; background: #fff; }
       body { font: 10pt/1.35 Arial, sans-serif; }
       section { position: relative; min-height: 264mm; padding-bottom: 8mm; }
       section + section { break-before: page; page-break-before: always; }
-      header { display: flex; align-items: center; gap: 5mm; margin-bottom: 6mm; }
+      header { display: flex; align-items: center; gap: 5mm; margin-bottom: 4mm; border-bottom: 0.6mm solid #662440; padding-bottom: 3mm; }
       header img { width: 18mm; height: 18mm; object-fit: contain; }
-      h1 { margin: 1mm 0 0; font-size: 20pt; color: #771e36; }
-      .university,.continued { color: #771e36; font-weight: 700; }
-      .continued { margin-bottom: 5mm; }
-      .context { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2mm 4mm; margin-bottom: 5mm; overflow-wrap: anywhere; }
+      h1 { margin: 1mm 0 0; font-size: 20pt; color: #48182e; }
+      .university,.continued { color: #662440; font-weight: 700; }
+      .continued { margin-bottom: 5mm; padding-bottom: 2mm; border-bottom: 0.4mm solid #662440; }
+      .context { display: grid; grid-template-columns: minmax(0, 1fr) 56mm 32mm; gap: 4mm; margin: 0 0 5mm; overflow-wrap: anywhere; }
+      dt { color: #64535d; font-size: 9pt; }
+      dd { font-weight: 700; margin: 0; }
       table { border-collapse: collapse; table-layout: fixed; width: 100%; }
-      th,td { text-align: left; vertical-align: top; border-bottom: 0.3mm solid #e5d9dc; padding: 1.7mm; overflow-wrap: anywhere; }
-      th { color: #771e36; background: #f3e2e8; }
+      th,td { text-align: left; vertical-align: top; border-bottom: 0.25mm solid #e8dde3; padding: 1.7mm; overflow-wrap: anywhere; }
+      th { color: #48182e; background: #f1e4eb; border-bottom-color: #89737e; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      td:nth-child(1), td:nth-child(3) { font-variant-numeric: tabular-nums; }
       .portrait { display: block; width: 12mm; height: 12mm; object-fit: cover; border-radius: 50%; }
       thead { display: table-header-group; }
       tr { break-inside: avoid; page-break-inside: avoid; }
-      footer { position: absolute; bottom: 0; right: 0; color: #62545a; font-size: 9pt; }
+      footer { position: absolute; bottom: 0; left: 0; right: 0; border-top: 0.25mm solid #e8dde3; padding-top: 2mm;
+        text-align: right; color: #64535d; font-size: 9pt; }
     </style></head><body>${body}</body></html>`;
 }

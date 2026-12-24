@@ -1,9 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
 
 import { AppCredit } from '@/components/academic/app-credit';
-import { Brand, Button, Copy, Field, Heading, Message, Screen } from '@/components/academic/ui';
+import { Brand, Button, Copy, Field, Heading, IdentityPanel, Message, Screen, Surface } from '@/components/academic/ui';
 import { ApiError, describe, request } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
@@ -45,10 +44,14 @@ export function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
   const fields = error instanceof ApiError ? error.fields : {};
   return (
     <Screen narrow keyboard>
-      {register ? <Heading back>Daftar petugas</Heading> : <View style={{ paddingTop: 40, paddingBottom: 8 }}><Brand /></View>}
-      {!register && <Copy kind="brand">Masuk</Copy>}
+      {register && <Heading back>Daftar petugas</Heading>}
+      <IdentityPanel>
+        <Brand inverse />
+        {!register && <Copy kind="brand" tone="onPanel">Masuk</Copy>}
+        <Copy tone="panelMuted">{register ? 'Gunakan kode undangan yang diberikan kepada Anda.' : 'Kelola data mahasiswa dan laporan akademik.'}</Copy>
+      </IdentityPanel>
       {params.registered === '1' && !register && <Message text="Akun sudah dibuat. Masuk untuk mulai mendata." />}
-      <View style={{ gap: 16 }}>
+      <Surface>
         <Field label="Nama pengguna" autoCapitalize="none" autoCorrect={false} autoComplete="username"
           value={username} onChangeText={setUsername} error={fields.username?.[0]} />
         <Field label="Kata sandi" autoCapitalize="none" autoComplete={register ? 'new-password' : 'current-password'}
@@ -57,10 +60,10 @@ export function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
         {register && <Field label="Kode undangan" autoCapitalize="none" autoCorrect={false} value={invitationCode}
           onChangeText={setInvitationCode} error={fields.invitationCode?.[0]} />}
         {!!error && <Message text={describe(error)} error />}
-        <Button label={register ? 'Buat akun' : 'Masuk'} onPress={() => void submit()} busy={busy}
+        <Button label={register ? 'Buat akun' : 'Masuk'} icon={register ? 'person-add' : 'login'} onPress={() => void submit()} busy={busy}
           disabled={!username.trim() || !password || (register && !invitationCode.trim())} />
-        {!register && <Button variant="outline" label="Daftar dengan undangan" onPress={() => router.push('/daftar')} />}
-      </View>
+      </Surface>
+      {!register && <Button variant="outline" label="Daftar dengan undangan" onPress={() => router.push('/daftar')} />}
       {!register && <AppCredit />}
     </Screen>
   );

@@ -12,7 +12,7 @@ Layout publik memuat Masuk dan Daftar. Layout privat mempunyai tab Beranda, Maha
 | --- | --- | --- | --- |
 | Masuk | `/masuk` | Identitas UBD, nama pengguna, kata sandi, Masuk, dan tautan Daftar. | FR-02 |
 | Daftar | `/daftar` | Nama pengguna, kata sandi, kode undangan, dan Buat akun. Sukses mengarahkan ke Masuk. | FR-01 |
-| Beranda | `/beranda` | Identitas UBD, banner GIF, dan kisi 3 × 2. Baris pertama Data Mahasiswa, Fakultas, Laporan. Baris kedua Kartu Mahasiswa, Riwayat Pendataan, Statistik. Keluar tersedia pada menu header. | FR-02, FR-03 |
+| Beranda | `/beranda` | Identitas UBD, banner GIF, akses Cari nama atau NIM yang membuka dan memfokuskan pencarian pada tab Mahasiswa, serta kisi adaptif enam pintasan. Baris pertama Data Mahasiswa, Fakultas, Laporan. Baris kedua Kartu Mahasiswa, Riwayat Pendataan, Statistik. Keluar tersedia pada menu header. | FR-02, FR-03 |
 | Data Mahasiswa | `/mahasiswa` | Pencarian, Tambah, dan daftar. Nama menjadi judul baris dan NIM menjadi informasi sekunder. | FR-04, FR-05 |
 | Fakultas | `/fakultas` | Daftar fakultas dan tindakan Tambah fakultas. Formulir singkat menerima nama fakultas. Ketukan pada baris membuka daftar mahasiswa dengan filter fakultas aktif. | FR-06 |
 | Tambah dan Ubah | `/mahasiswa/tambah`, `/mahasiswa/[id]/ubah` | NIM dengan papan ketik digit, nama, pilihan Pria/Wanita, pemilih fakultas, dan Simpan. | FR-05 |

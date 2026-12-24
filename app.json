@@ -12,7 +12,7 @@
     "android": {
       "versionCode": 100,
       "adaptiveIcon": {
-        "backgroundColor": "#FAF7F2",
+        "backgroundColor": "#F6F3F5",
         "foregroundImage": "./assets/images/ubd-adaptive.png"
       },
       "predictiveBackGestureEnabled": true,
@@ -27,12 +27,12 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FAF7F2",
+          "backgroundColor": "#F6F3F5",
           "image": "./assets/images/ubd-emblem.png",
           "imageWidth": 96,
           "dark": {
             "image": "./assets/images/ubd-emblem.png",
-            "backgroundColor": "#171214"
+            "backgroundColor": "#171216"
           }
         }
       ],

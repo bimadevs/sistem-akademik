@@ -20,7 +20,7 @@ export function Choices({ options, value, onChange, disabled }: {
             android_ripple={{ color: palette.selected }} onPress={() => onChange(option.value)}
             style={{
               minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 8,
-              borderColor: selected ? palette.primary : palette.outline, borderWidth: 1, borderRadius: 12,
+              borderColor: selected ? palette.primary : palette.outline, borderWidth: 1, borderRadius: 14,
               backgroundColor: selected ? palette.selected : palette.surface,
             }}>
             <AppIcon name={selected ? 'radio-button-checked' : 'radio-button-unchecked'} size={20} />
@@ -43,11 +43,12 @@ export function Select({ label, options, value, onChange, error, disabled }: {
       <Copy kind="label">{label}</Copy>
       <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${current}`}
         accessibilityState={{ expanded: open, disabled }} disabled={disabled} onPress={() => setOpen(true)}
-        style={{
-          minHeight: 52, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10,
-          backgroundColor: palette.surface, borderColor: error ? palette.error : palette.outline,
+        style={({ pressed }) => ({
+          minHeight: 52, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10,
+          backgroundColor: pressed || open ? palette.selected : palette.surface,
+          borderColor: error ? palette.error : open ? palette.primary : palette.outline, opacity: disabled ? 0.65 : 1,
           flexDirection: 'row', alignItems: 'center', gap: 8,
-        }}>
+        })}>
         <Copy style={{ flex: 1 }}>{current}</Copy><AppIcon name="expand-more" />
       </Pressable>
       {error && <Copy kind="caption" tone="error">{error}</Copy>}

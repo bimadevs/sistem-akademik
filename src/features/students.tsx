@@ -1,13 +1,13 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
-import { useRef, useState, useEffect } from 'react';
-import { Alert, FlatList, Pressable, View } from 'react-native';
+import { useCallback, useRef, useState, useEffect, type ComponentRef } from 'react';
+import { Alert, FlatList, Pressable, TextInput, View } from 'react-native';
 
 import { Choices, Select } from '@/components/academic/choices';
 import { StoredStudentAvatar, StudentAvatar } from '@/components/academic/student-avatar';
 import { usePalette } from '@/components/academic/theme';
-import { AppIcon, Button, Copy, Field, Heading, Loading, Message, Screen } from '@/components/academic/ui';
+import { AppIcon, Brand, Button, Copy, Field, Heading, IdentityPanel, Loading, Message, Screen, Surface } from '@/components/academic/ui';
 import { ApiError, describe, genderLabel, type Faculty, type Gender, type Student, type StudentPage } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { pickStudentPhoto } from '@/lib/student-photo-picker';
@@ -30,7 +30,7 @@ function useStudent(id: string) {
 }
 
 export function StudentList({ select = false }: { select?: boolean }) {
-  const { facultyId, sort } = useLocalSearchParams<{ facultyId?: string; sort?: string }>();
+  const { facultyId, sort, focus } = useLocalSearchParams<{ facultyId?: string; sort?: string; focus?: string }>();
   const recent = sort === 'recent';
   const { api } = useSession();
   const client = useQueryClient();
@@ -38,6 +38,19 @@ export function StudentList({ select = false }: { select?: boolean }) {
   const palette = usePalette();
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
+  const searchInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const resultsList = useRef<FlatList<Student>>(null);
+  const lastFocus = useRef<string>(undefined);
+  useFocusEffect(useCallback(() => {
+    if (!focus || focus === lastFocus.current) return;
+    resultsList.current?.scrollToOffset({ offset: 0, animated: false });
+    const frame = requestAnimationFrame(() => {
+      if (!searchInput.current) return;
+      searchInput.current.focus();
+      lastFocus.current = focus;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focus]));
   useEffect(() => {
     const timer = setTimeout(() => setSearch(text.trim()), 260);
     return () => clearTimeout(timer);
@@ -66,48 +79,63 @@ export function StudentList({ select = false }: { select?: boolean }) {
   };
   return (
     <Screen scroll={false}>
-      <Heading back={select} action={!select && <Button variant="tonal" icon="add" label="Tambah"
-        onPress={() => router.push('/mahasiswa/tambah')} />}>{title}</Heading>
-      <Field placeholder="Nama atau NIM" label="Cari mahasiswa" value={text} onChangeText={setText} maxLength={120} autoCorrect={false} />
-      {facultyId && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <Copy kind="label" tone="primary" style={{ flex: 1 }}>{activeFaculty?.name ?? 'Fakultas terpilih'}</Copy>
-        <Button label="Hapus filter" variant="outline" onPress={resetFilters} />
-      </View>}
-      {recent && <Button label="Urutan nama" variant="outline" onPress={() => router.setParams({ sort: 'name' })} />}
-      {list.isError && <Message error text={describe(list.error)} action={<Button label="Coba lagi" variant="outline"
-        onPress={() => void (list.isFetchNextPageError ? list.fetchNextPage() : list.refetch())} />} />}
-      {list.isPending ? <Loading /> : (
-        <FlatList
-          data={rows} keyExtractor={(item) => item.id} keyboardShouldPersistTaps="handled"
-          refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => {
-            void list.refetch();
-            void client.invalidateQueries({ queryKey: ['student-photo'] });
-          }}
-          onEndReached={() => {
-            if (list.hasNextPage && !list.isFetching && !list.isFetchNextPageError) void list.fetchNextPage();
-          }}
-          contentContainerStyle={{ paddingBottom: 32 }}
-          ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: palette.divider }} />}
-          ListFooterComponent={list.isFetchingNextPage ? <Loading /> : undefined}
-          ListEmptyComponent={!list.isError ? <Message
-            text={search || facultyId ? 'Tidak ada mahasiswa yang cocok.' : 'Belum ada data mahasiswa.'}
-            action={search || facultyId ? <Button label="Hapus pencarian dan filter" variant="outline" onPress={resetFilters} /> : null}
-          /> : undefined}
-          renderItem={({ item }) => (
-            <Pressable accessibilityRole="button" android_ripple={{ color: palette.selected }}
-              onPress={() => router.push(select ? { pathname: '/kartu/[id]', params: { id: item.id } }
-                : { pathname: '/mahasiswa/[id]', params: { id: item.id } })}
-              style={{ minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 4 }}>
-              <StoredStudentAvatar student={item} size={40} thumbnail />
-              <View style={{ flex: 1, gap: 3 }}>
-                <Copy>{item.name}</Copy>
-                <Copy kind="caption" tone="secondary">{item.nim}{recent ? ` · ${date.format(new Date(item.createdAt))}` : ''}</Copy>
-              </View>
-              <AppIcon name="chevron-right" tone="secondary" />
-            </Pressable>
-          )}
-        />
-      )}
+      <FlatList
+        ref={resultsList}
+        data={rows} keyExtractor={(item) => item.id} keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        ListHeaderComponent={<View style={{ gap: 14, paddingBottom: 14 }}>
+          <Heading back={select} action={!select && <Button icon="add" label="Tambah"
+            onPress={() => router.push('/mahasiswa/tambah')} />}>{title}</Heading>
+          <Field inputRef={searchInput} icon="search" placeholder="Nama atau NIM" label="Cari mahasiswa" value={text}
+            onChangeText={setText} maxLength={120} autoCorrect={false} returnKeyType="search" />
+          {facultyId && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <Copy kind="label" tone="primary" style={{ flex: 1 }}>{activeFaculty?.name ?? 'Fakultas terpilih'}</Copy>
+            <Button label="Hapus filter" variant="outline" onPress={resetFilters} />
+          </View>}
+          {recent && <View style={{ alignItems: 'flex-start' }}>
+            <Button icon="sort" label="Urutan nama" variant="tonal" onPress={() => router.setParams({ sort: 'name' })} />
+          </View>}
+          {list.data && <Copy kind="label" tone="secondary">
+            {list.data.pages[0]?.total ?? 0} mahasiswa
+          </Copy>}
+          {list.isError && <Message error text={describe(list.error)} action={<Button label="Coba lagi" variant="outline"
+            onPress={() => void (list.isFetchNextPageError ? list.fetchNextPage() : list.refetch())} />} />}
+        </View>}
+        refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => {
+          void list.refetch();
+          void client.invalidateQueries({ queryKey: ['student-photo'] });
+        }}
+        onEndReached={() => {
+          if (list.hasNextPage && !list.isFetching && !list.isFetchNextPageError) void list.fetchNextPage();
+        }}
+        contentContainerStyle={{ paddingBottom: 32 }}
+        ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: palette.divider }} />}
+        ListFooterComponent={list.isFetchingNextPage ? <Loading /> : undefined}
+        ListEmptyComponent={list.isPending ? <Loading /> : !list.isError ? <Message
+          text={search || facultyId ? 'Tidak ada mahasiswa yang cocok.' : 'Belum ada data mahasiswa.'}
+          action={search || facultyId ? <Button label="Hapus pencarian dan filter" variant="outline" onPress={resetFilters} />
+            : !select ? <Button label="Tambah mahasiswa" variant="tonal" icon="add" onPress={() => router.push('/mahasiswa/tambah')} /> : null}
+        /> : undefined}
+        renderItem={({ item, index }) => (
+          <Pressable accessibilityRole="button" android_ripple={{ color: palette.selected }}
+            onPress={() => router.push(select ? { pathname: '/kartu/[id]', params: { id: item.id } }
+              : { pathname: '/mahasiswa/[id]', params: { id: item.id } })}
+            style={({ pressed }) => ({
+              minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14,
+              backgroundColor: pressed ? palette.selected : palette.surface,
+              borderTopLeftRadius: index === 0 ? 16 : 0, borderTopRightRadius: index === 0 ? 16 : 0,
+              borderBottomLeftRadius: index === rows.length - 1 ? 16 : 0, borderBottomRightRadius: index === rows.length - 1 ? 16 : 0,
+            })}>
+            <StoredStudentAvatar student={item} size={44} thumbnail />
+            <View style={{ flex: 1, gap: 3 }}>
+              <Copy kind="label">{item.name}</Copy>
+              <Copy kind="caption" tone="secondary" style={{ fontVariant: ['tabular-nums'] }}>{item.nim}</Copy>
+              {recent && <Copy kind="caption" tone="secondary">{date.format(new Date(item.createdAt))}</Copy>}
+            </View>
+            <AppIcon name="chevron-right" tone="secondary" />
+          </Pressable>
+        )}
+      />
     </Screen>
   );
 }
@@ -131,11 +159,11 @@ export function Faculties() {
   const nameError = create.error instanceof ApiError ? create.error.fields.name?.[0] : undefined;
   return (
     <Screen keyboard>
-      <Heading back>Fakultas</Heading>
+      <Heading back action={name === undefined && <Button icon="add" label="Tambah fakultas" onPress={() => { create.reset(); setName(''); }} />}>Fakultas</Heading>
       {name === undefined ? (
-        <Button variant="tonal" icon="add" label="Tambah fakultas" onPress={() => { create.reset(); setName(''); }} />
+        <Copy tone="secondary">Pilih fakultas untuk melihat mahasiswanya.</Copy>
       ) : (
-        <View style={{ gap: 12 }}>
+        <Surface>
           <Field label="Nama fakultas" value={name} error={nameError} editable={!create.isPending}
             autoCapitalize="words" onChangeText={(value) => {
               if (create.isError) create.reset();
@@ -145,18 +173,22 @@ export function Faculties() {
           <Button label="Simpan fakultas" icon="save" busy={create.isPending} disabled={!name.trim()}
             onPress={() => create.mutate(name.trim())} />
           <Button label="Batal" variant="outline" disabled={create.isPending} onPress={() => setName(undefined)} />
-        </View>
+        </Surface>
       )}
       {result.isPending ? <Loading /> : result.isError ? <Message text={describe(result.error)} error
         action={<Button label="Coba lagi" variant="outline" onPress={() => void result.refetch()} />} /> :
         result.data.length === 0 ? <Message text="Belum ada fakultas yang tersedia." /> :
-        <View style={{ borderTopWidth: 1, borderColor: palette.divider }}>
-          {result.data.map((faculty) => (
+        <View style={{ overflow: 'hidden', borderRadius: 18, borderWidth: 1, borderColor: palette.divider, backgroundColor: palette.surface }}>
+          {result.data.map((faculty, index) => (
             <Pressable key={faculty.id} accessibilityRole="button" android_ripple={{ color: palette.selected }}
               onPress={() => router.navigate({ pathname: '/mahasiswa', params: { facultyId: faculty.id, sort: 'name' } })}
-              style={{ flexDirection: 'row', alignItems: 'center', minHeight: 56, padding: 12, gap: 12, borderBottomWidth: 1, borderColor: palette.divider }}>
-              <AppIcon name="account-balance" />
-              <Copy style={{ flex: 1 }}>{faculty.name}</Copy>
+              style={({ pressed }) => ({
+                flexDirection: 'row', alignItems: 'center', minHeight: 64, padding: 12, gap: 12,
+                borderBottomWidth: index < result.data.length - 1 ? 1 : 0, borderColor: palette.divider,
+                backgroundColor: pressed ? palette.selected : palette.surface,
+              })}>
+              <View style={{ backgroundColor: palette.selected, borderRadius: 10, padding: 8 }}><AppIcon name="account-balance" size={20} /></View>
+              <Copy kind="label" style={{ flex: 1 }}>{faculty.name}</Copy>
               <AppIcon name="chevron-right" tone="secondary" />
             </Pressable>
           ))}
@@ -168,7 +200,6 @@ export function Faculties() {
 export function StudentDetail({ card = false }: { card?: boolean }) {
   const { id } = useLocalSearchParams<{ id: string }>();
   const result = useStudent(id);
-  const palette = usePalette();
   const student = result.data;
   return (
     <Screen narrow>
@@ -176,16 +207,28 @@ export function StudentDetail({ card = false }: { card?: boolean }) {
       {result.isPending ? <Loading /> : result.isError ? <Message error text={describe(result.error)}
         action={<Button label="Coba lagi" variant="outline" onPress={() => void result.refetch()} />} /> : student && (
         <>
-          <View style={{
-            padding: 24, gap: 12, borderRadius: 16, borderWidth: 1,
-            backgroundColor: card ? palette.primary : palette.surface, borderColor: card ? palette.primary : palette.divider,
-          }}>
+          {card ? <IdentityPanel>
+            <Brand compact inverse />
+            <StoredStudentAvatar student={student} size={80} />
+            <View style={{ gap: 4 }}>
+              <Copy kind="title" tone="onPanel">{student.name}</Copy>
+              <Copy kind="label" tone="panelMuted" style={{ fontVariant: ['tabular-nums'] }}>NIM {student.nim}</Copy>
+              <Copy tone="onPanel">{student.faculty.name}</Copy>
+            </View>
+          </IdentityPanel> : <Surface>
             <StoredStudentAvatar student={student} size={88} />
-            <Copy kind="title" tone={card ? 'onPrimary' : 'ink'}>{student.name}</Copy>
-            <Copy tone={card ? 'onPrimary' : 'secondary'}>{student.nim}</Copy>
-            <Copy kind="label" tone={card ? 'onPrimary' : 'ink'}>{student.faculty.name}</Copy>
-            {!card && <Copy>{genderLabel(student.gender)}</Copy>}
-          </View>
+            <Copy kind="title">{student.name}</Copy>
+            {[
+              ['NIM', student.nim],
+              ['Fakultas', student.faculty.name],
+              ['Jenis kelamin', genderLabel(student.gender)],
+            ].map(([label, value]) => (
+              <View key={label} style={{ gap: 2 }}>
+                <Copy kind="caption" tone="secondary">{label}</Copy>
+                <Copy style={label === 'NIM' && { fontVariant: ['tabular-nums'] }}>{value}</Copy>
+              </View>
+            ))}
+          </Surface>}
           {!card && <Button label="Ubah data" icon="edit" onPress={() => router.push({ pathname: '/mahasiswa/[id]/ubah', params: { id } })} />}
         </>
       )}
@@ -301,8 +344,8 @@ export function StudentEditor({ student }: { student?: Student }) {
   return (
     <Screen narrow keyboard>
       <Heading back>{student ? 'Ubah mahasiswa' : 'Tambah mahasiswa'}</Heading>
-      <View style={{ gap: 8, alignItems: 'flex-start' }}>
-        <Copy kind="label">Foto mahasiswa (opsional)</Copy>
+      <Surface>
+        <Copy kind="heading">Foto mahasiswa</Copy>
         {photo === undefined ? <StoredStudentAvatar student={baseline} size={88} /> :
           <StudentAvatar photo={photo} size={88} label="Pratinjau foto mahasiswa" />}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -316,21 +359,25 @@ export function StudentEditor({ student }: { student?: Student }) {
           )}
         </View>
         {(photoIssue || errors.photoBase64?.[0]) && <Message error text={photoIssue || errors.photoBase64[0]} />}
-      </View>
-      <Field label="NIM" value={draft.nim} onChangeText={(v) => set('nim', v)} keyboardType="number-pad"
-        maxLength={32} error={errors.nim?.[0]} editable={!busy} />
-      <Field label="Nama mahasiswa" value={draft.name} onChangeText={(v) => set('name', v)}
-        autoCapitalize="words" error={errors.name?.[0]} editable={!busy} />
-      <View style={{ gap: 8 }}>
-        <Copy kind="label">Jenis kelamin</Copy>
-        <Choices options={[{ value: 'PRIA', label: 'Pria' }, { value: 'WANITA', label: 'Wanita' }]}
-          value={draft.gender} disabled={busy} onChange={(value) => set('gender', value as Gender)} />
-        {errors.gender?.[0] && <Copy kind="caption" tone="error">{errors.gender[0]}</Copy>}
-      </View>
-      {faculties.isError ? <Message text={describe(faculties.error)} error
-        action={<Button label="Coba lagi" variant="outline" onPress={() => void faculties.refetch()} />} /> :
-        <Select label="Fakultas" options={(faculties.data ?? []).map((faculty) => ({ value: faculty.id, label: faculty.name }))}
-          value={draft.facultyId} onChange={(value) => set('facultyId', value)} disabled={faculties.isPending || busy} error={errors.facultyId?.[0]} />}
+        {!hasPhoto && <Copy kind="caption" tone="secondary">Foto bersifat opsional.</Copy>}
+      </Surface>
+      <Surface>
+        <Copy kind="heading">Identitas mahasiswa</Copy>
+        <Field label="NIM" value={draft.nim} onChangeText={(v) => set('nim', v)} keyboardType="number-pad"
+          maxLength={32} error={errors.nim?.[0]} editable={!busy} />
+        <Field label="Nama mahasiswa" value={draft.name} onChangeText={(v) => set('name', v)}
+          autoCapitalize="words" error={errors.name?.[0]} editable={!busy} />
+        <View style={{ gap: 8 }}>
+          <Copy kind="label">Jenis kelamin</Copy>
+          <Choices options={[{ value: 'PRIA', label: 'Pria' }, { value: 'WANITA', label: 'Wanita' }]}
+            value={draft.gender} disabled={busy} onChange={(value) => set('gender', value as Gender)} />
+          {errors.gender?.[0] && <Copy kind="caption" tone="error">{errors.gender[0]}</Copy>}
+        </View>
+        {faculties.isError ? <Message text={describe(faculties.error)} error
+          action={<Button label="Coba lagi" variant="outline" onPress={() => void faculties.refetch()} />} /> :
+          <Select label="Fakultas" options={(faculties.data ?? []).map((faculty) => ({ value: faculty.id, label: faculty.name }))}
+            value={draft.facultyId} onChange={(value) => set('facultyId', value)} disabled={faculties.isPending || busy} error={errors.facultyId?.[0]} />}
+      </Surface>
       {!!error && !errors.photoBase64 && <Message text={unknownSave ? 'Hasil simpan belum dapat dipastikan. Periksa NIM pada daftar mahasiswa sebelum mencoba lagi.' : describe(error)} error
         action={stale && !latest ? <Button label="Lihat data terbaru" variant="outline" onPress={() => void reviewLatest()} /> : undefined} />}
       {latest && <Message text={`Data terbaru: ${latest.name} · ${latest.nim} · ${genderLabel(latest.gender)} · ${latest.faculty.name}`}
