@@ -56,7 +56,7 @@ sequenceDiagram
 
 ## Pembacaan, penyimpanan, dan koreksi
 
-Petugas dengan sesi aktif menambahkan fakultas melalui `POST /faculties`. Server membuat UUID dan mengembalikan fakultas baru. Nama yang sudah terdaftar mendapat `409 FACULTY_EXISTS`. Android memuat ulang data fakultas setelah berhasil dan menyegarkan statistik.
+Petugas dengan sesi aktif menambahkan fakultas melalui `POST /faculties`. Server membuat UUID dan mengembalikan fakultas baru. Nama yang sudah terdaftar mendapat `409 FACULTY_EXISTS`. Perubahan nama dilakukan melalui `PATCH /faculties/:id` (`200`, `400`, `404`, `409 FACULTY_EXISTS`). Penghapusan dilakukan melalui `DELETE /faculties/:id?reassignToFacultyId=<uuid>` dalam satu transaksi yang mengunci baris fakultas terkait secara deterministik: bila fakultas kosong langsung dihapus (`204`); bila masih memiliki mahasiswa tanpa `reassignToFacultyId` mengembalikan `409 FACULTY_IN_USE`; bila tujuan sama dengan yang dihapus mengembalikan `400 VALIDATION_ERROR`; bila fakultas tujuan tersedia, seluruh mahasiswa dipindahkan (`faculty_id`, `revision + 1`, `updated_at = clock_timestamp()`) sebelum fakultas dihapus (`204`). Android memuat ulang data fakultas, mahasiswa, statistik, dan laporan setelah berhasil.
 
 1. Daftar menampilkan 25 baris per halaman secara baku, maksimal 100. Filter `facultyId` dan pencarian `q` dapat dipakai bersama. Pencarian nama tidak membedakan kapitalisasi. Pencarian NIM mencari substring literal. Perlakukan wildcard pengguna sebagai teks. Perubahan filter kembali ke halaman pertama.
 2. Urutan baku nama lalu NIM. `sort=recent` memakai `created_at DESC, id DESC`. Hasil Riwayat merupakan urutan entri baru. Koreksi mengubah `updated_at` tanpa mengubah waktu pencatatan.

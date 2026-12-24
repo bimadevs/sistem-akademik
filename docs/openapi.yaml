@@ -118,6 +118,49 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         default: {$ref: '#/components/responses/Error'}
+  /faculties/{id}:
+    patch:
+      operationId: updateFaculty
+      summary: Ubah nama fakultas sebagai petugas dengan sesi aktif
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FacultyUpdate'}
+      responses:
+        '200':
+          description: Fakultas berhasil diperbarui
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Faculty'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteFaculty
+      summary: Hapus fakultas; wajib sertakan reassignToFacultyId bila masih berisi mahasiswa
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/Id'}
+        - name: reassignToFacultyId
+          in: query
+          schema: {$ref: '#/components/schemas/Id'}
+      responses:
+        '204': {description: Fakultas berhasil dihapus}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
   /students:
     get:
       operationId: listStudents
@@ -355,6 +398,12 @@ components:
         id: {$ref: '#/components/schemas/Id'}
         name: {type: string, minLength: 1, maxLength: 120}
     FacultyCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+    FacultyUpdate:
       type: object
       additionalProperties: false
       required: [name]

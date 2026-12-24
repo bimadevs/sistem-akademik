@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
 import { after, before, test } from 'node:test';
 
@@ -41,8 +42,9 @@ before(async () => {
   const names = await Promise.all([owner, receiver].map(async (pool) =>
     (await pool.query<{ name: string }>('SELECT current_database() AS name')).rows[0].name));
   assert.ok(names.every((name) => name === target!.slice(1)), 'Database pengujian harus cocok dengan konfigurasi');
-  await migrate(owner);
-  await migrate(owner);
+  const grants = await readFile(new URL('../deployment/grant-runtime.sql', import.meta.url), 'utf8');
+  await migrate(owner, grants);
+  await migrate(owner, grants);
   await owner.query('TRUNCATE staff_sessions, staff_invitations, staff_accounts, students, student_photos');
   await owner.query("DELETE FROM faculties WHERE name <> 'Sains dan Teknologi'");
   app = await createApp(receiver);
@@ -76,7 +78,9 @@ test('QA-01 dan QA-02 — undangan atomik, kedaluwarsa, dan rollback nama penggu
 
 test('QA-03 dan QA-04 — proteksi rute, validasi sesi, pencabutan, batas percobaan', options, async () => {
   for (const [method, path] of [
-    ['GET', '/auth/session'], ['POST', '/auth/logout'], ['GET', '/faculties'], ['GET', '/students'],
+    ['GET', '/auth/session'], ['POST', '/auth/logout'], ['GET', '/faculties'],
+    ['PATCH', `/faculties/${randomUUID()}`], ['DELETE', `/faculties/${randomUUID()}`],
+    ['GET', '/students'],
     ['POST', '/students'], ['GET', '/students/statistics'], ['GET', '/reports/students'],
     ['GET', `/students/${randomUUID()}`], ['PATCH', `/students/${randomUUID()}`],
   ] as const) {
@@ -257,4 +261,66 @@ test('QA-17 — penambahan fakultas, nama ganda, dan pilihan mahasiswa', options
   }, token);
   assert.equal(record.statusCode, 201);
   assert.deepEqual(record.json().faculty, faculty);
+});
+
+test('QA-22 — ubah nama fakultas dan hapus dengan pemindahan mahasiswa atomik', options, async () => {
+  const source = (await call('POST', '/faculties', { name: 'Fakultas Sementara' }, token)).json();
+  const empty = (await call('POST', '/faculties', { name: 'Fakultas Kosong' }, token)).json();
+
+  assert.equal((await call('PATCH', `/faculties/${source.id}`, { name: 'Ditolak' })).statusCode, 401);
+  assert.equal((await call('DELETE', `/faculties/${empty.id}`)).statusCode, 401);
+
+  for (const invalidName of ['   ', 'y'.repeat(121), 'A\nB']) {
+    const bad = await call('PATCH', `/faculties/${source.id}`, { name: invalidName }, token);
+    assert.equal(bad.statusCode, 400);
+    assert.ok(bad.json().fieldErrors.name.length);
+  }
+  assert.equal((await call('PATCH', `/faculties/${randomUUID()}`, { name: 'Tidak Ada' }, token)).statusCode, 404);
+
+  const dup = await call('PATCH', `/faculties/${source.id}`, { name: 'Sains dan Teknologi' }, token);
+  assert.equal(dup.statusCode, 409);
+  assert.equal(dup.json().code, 'FACULTY_EXISTS');
+
+  const renamed = await call('PATCH', `/faculties/${source.id}`, { name: '  Fakultas Diubah  ' }, token);
+  assert.equal(renamed.statusCode, 200);
+  assert.equal(renamed.json().name, 'Fakultas Diubah');
+
+  const movedStudent = (await call('POST', '/students', {
+    nim: '002026099001', name: 'Mahasiswa Pindahan', gender: 'PRIA', facultyId: source.id,
+  }, token)).json();
+  assert.equal(movedStudent.faculty.name, 'Fakultas Diubah');
+  const originalRevision = movedStudent.revision;
+
+  assert.equal((await call('DELETE', `/faculties/${randomUUID()}`, undefined, token)).statusCode, 404);
+  const selfReassign = await call('DELETE', `/faculties/${source.id}?reassignToFacultyId=${source.id}`, undefined, token);
+  assert.equal(selfReassign.statusCode, 400);
+  const unknownTarget = await call('DELETE', `/faculties/${source.id}?reassignToFacultyId=${randomUUID()}`, undefined, token);
+  assert.equal(unknownTarget.statusCode, 404);
+
+  const blocked = await call('DELETE', `/faculties/${source.id}`, undefined, token);
+  assert.equal(blocked.statusCode, 409);
+  assert.equal(blocked.json().code, 'FACULTY_IN_USE');
+
+  const deletedWithMove = await call(
+    'DELETE',
+    `/faculties/${source.id}?reassignToFacultyId=${science}`,
+    undefined,
+    token,
+  );
+  assert.equal(deletedWithMove.statusCode, 204);
+
+  const afterMove = (await call('GET', `/students/${movedStudent.id}`, undefined, token)).json();
+  assert.equal(afterMove.faculty.id, science);
+  assert.equal(afterMove.revision, originalRevision + 1);
+
+  const deletedEmpty = await call('DELETE', `/faculties/${empty.id}`, undefined, token);
+  assert.equal(deletedEmpty.statusCode, 204);
+
+  const remaining = (await call('GET', '/faculties', undefined, token)).json() as { id: string }[];
+  assert.ok(!remaining.some((item) => item.id === source.id || item.id === empty.id));
+
+  const stats = (await call('GET', '/students/statistics', undefined, token)).json() as {
+    byFaculty: { faculty: { id: string }; count: number }[];
+  };
+  assert.ok(!stats.byFaculty.some((entry) => entry.faculty.id === source.id));
 });

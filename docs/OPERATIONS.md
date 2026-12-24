@@ -88,7 +88,7 @@ GitHub Actions membangun kedua image untuk Linux AMD64 dan ARM64. Versi yang lol
 
 Cadangkan database sebelum memperbarui stack yang sudah berisi data. Contoh ini membuat dump kustom dengan izin file privat. Simpan hasilnya di lokasi cadangan yang terpisah dari server dan uji pemulihannya di lingkungan lain.
 
-Foto mahasiswa ikut dalam cadangan PostgreSQL. Terapkan migrasi dan izin runtime `student_photos` sebelum menjalankan API baru. Untuk deployment eksternal yang mengelola izin sendiri, beri role API `SELECT`, `INSERT`, `UPDATE`, dan `DELETE` khusus pada tabel foto. Build Android lama memerlukan build baru untuk memuat modul pemilih dan pemroses foto.
+Foto mahasiswa ikut dalam cadangan PostgreSQL. Terapkan migrasi dan izin runtime `student_photos` sebelum menjalankan API baru. Untuk deployment eksternal yang mengelola izin sendiri, beri role API `SELECT`, `INSERT`, `UPDATE`, dan `DELETE` khusus pada tabel foto. Untuk fitur ubah dan hapus fakultas, terapkan pula pembaruan `server/deployment/grant-runtime.sql` (`SELECT`, `INSERT`, `UPDATE`, dan `DELETE` pada `public.faculties`). Build Android lama memerlukan build baru untuk memuat modul pemilih dan pemroses foto.
 
 ```sh
 umask 077

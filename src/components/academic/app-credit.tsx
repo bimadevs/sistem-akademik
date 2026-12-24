@@ -10,10 +10,35 @@ export function AppCredit() {
   const version = Constants.expoConfig?.version;
 
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 12 }}>
-      {version && <Copy kind="caption" tone="secondary">Versi {version}</Copy>}
-      <ExternalLink href="https://bimadev.my.id" accessibilityRole="link"
-        style={[type.caption, { color: palette.primary, textDecorationLine: 'underline', minHeight: 48, paddingVertical: 14 }]}>
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        alignItems: 'center',
+        columnGap: 14,
+        paddingTop: 4,
+      }}
+    >
+      {version && (
+        <Copy kind="fine" tone="secondary">
+          Versi {version}
+        </Copy>
+      )}
+      <ExternalLink
+        href="https://bimadev.my.id"
+        accessibilityRole="link"
+        style={[
+          type.fine,
+          {
+            color: palette.primary,
+            fontFamily: 'Inter_600SemiBold',
+            minHeight: 48,
+            paddingVertical: 16,
+            paddingHorizontal: 4,
+          },
+        ]}
+      >
         Build by BimaDev
       </ExternalLink>
     </View>

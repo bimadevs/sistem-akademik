@@ -34,6 +34,9 @@ const createFaculty = z.strictObject({
     (value) => [...value].length <= 120 && !/\p{Cc}/u.test(value), 'Gunakan nama fakultas hingga 120 karakter tanpa karakter kontrol.',
   ),
 });
+const deleteFacultyQuery = z.strictObject({
+  reassignToFacultyId: id.optional(),
+});
 const update = create.partial().extend({
   revision: z.number().int().min(1).max(2147483646),
   photoBase64: photoUpload.nullish(),
@@ -89,6 +92,78 @@ export function registerStudents(app: FastifyInstance, db: Pool) {
       throw new HttpError(409, 'FACULTY_EXISTS', 'Nama fakultas sudah terdaftar.', { name: ['Gunakan nama fakultas yang berbeda.'] });
     }
     return reply.code(201).send(faculty);
+  });
+
+  app.patch('/faculties/:id', async (request) => {
+    const { id: facultyId } = parse(params, request.params);
+    const { name } = parse(createFaculty, request.body);
+    try {
+      const { rows: [faculty] } = await db.query<{ id: string; name: string }>(
+        'UPDATE faculties SET name = $2 WHERE id = $1 RETURNING id, name',
+        [facultyId, name],
+      );
+      if (!faculty) throw new HttpError(404, 'NOT_FOUND', 'Fakultas tidak ditemukan.');
+      return faculty;
+    } catch (error) {
+      if (isDbError(error, '23505', 'faculties_name_key')) {
+        throw new HttpError(409, 'FACULTY_EXISTS', 'Nama fakultas sudah terdaftar.', { name: ['Gunakan nama fakultas yang berbeda.'] });
+      }
+      throw error;
+    }
+  });
+
+  app.delete('/faculties/:id', async (request, reply) => {
+    const { id: facultyId } = parse(params, request.params);
+    const { reassignToFacultyId } = parse(deleteFacultyQuery, request.query);
+    if (reassignToFacultyId === facultyId) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Pilih fakultas tujuan yang berbeda.', {
+        reassignToFacultyId: ['Fakultas tujuan tidak boleh sama dengan fakultas yang dihapus.'],
+      });
+    }
+    const targetIds = reassignToFacultyId ? [facultyId, reassignToFacultyId] : [facultyId];
+    try {
+      await transaction(db, async (client) => {
+        const { rows: locked } = await client.query<{ id: string }>(
+          'SELECT id FROM faculties WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+          [targetIds],
+        );
+        const lockedIds = new Set(locked.map((row) => row.id));
+        if (!lockedIds.has(facultyId)) {
+          throw new HttpError(404, 'NOT_FOUND', 'Fakultas tidak ditemukan.');
+        }
+        if (reassignToFacultyId && !lockedIds.has(reassignToFacultyId)) {
+          throw new HttpError(404, 'NOT_FOUND', 'Fakultas tujuan tidak ditemukan.');
+        }
+        const { rows: [countRow] } = await client.query<{ total: number }>(
+          'SELECT count(*)::int AS total FROM students WHERE faculty_id = $1',
+          [facultyId],
+        );
+        if (countRow.total > 0 && !reassignToFacultyId) {
+          throw new HttpError(
+            409,
+            'FACULTY_IN_USE',
+            `Fakultas masih memiliki ${countRow.total} mahasiswa. Pilih fakultas tujuan untuk memindahkan data terlebih dahulu.`,
+          );
+        }
+        if (countRow.total > 0 && reassignToFacultyId) {
+          await client.query(
+            'UPDATE students SET faculty_id = $2, revision = revision + 1, updated_at = clock_timestamp() WHERE faculty_id = $1',
+            [facultyId, reassignToFacultyId],
+          );
+        }
+        await client.query('DELETE FROM faculties WHERE id = $1', [facultyId]);
+      });
+      return reply.code(204).send();
+    } catch (error) {
+      if (isDbError(error, '23503', 'students_faculty_id_fkey')) {
+        throw new HttpError(
+          409,
+          'FACULTY_IN_USE',
+          'Fakultas masih dipakai oleh data mahasiswa. Pilih fakultas tujuan terlebih dahulu.',
+        );
+      }
+      throw error;
+    }
   });
 
   app.get('/students', async (request) => {

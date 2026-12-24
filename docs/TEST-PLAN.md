@@ -29,6 +29,7 @@ Jalankan pengujian integrasi pada PostgreSQL lokal dengan migrasi yang sama sepe
 | QA-19 | FR-12, NFR-02, NFR-05 | Buka mahasiswa tanpa foto, pilih foto dari galeri, batalkan pemilih, simpan, ganti, lalu hapus. Verifikasi pratinjau draf, konfirmasi buang, siluet, dan avatar pada daftar, riwayat, detail, serta kartu. Tolak berkas invalid atau terlalu besar tanpa menyimpan perubahan. Uji akses foto tanpa sesi, sesi kedaluwarsa dan dicabut, serta dua koreksi serentak dengan revisi sama. |
 | QA-20 | FR-10, FR-12, NFR-06 | Buat snapshot berisi foto dan siluet, lalu ubah foto dari klien lain. Bandingkan pratinjau dan PDF dari snapshot awal. Uji foto per fakultas, laporan multipage dengan nama dan NIM panjang, kepala tabel dan footer, serta Cetak dan Bagikan PDF di Android. |
 | QA-21 | FR-13 | Verifikasi layar Masuk dan Beranda menampilkan versi manifest serta tautan kredit. Cocokkan paket, versi, dan kode build APK dengan tag; verifikasi tanda tangan, unduh kedua aset GitHub Release, periksa checksum, dan periksa tag kedua image Docker. |
+| QA-22 | FR-06, NFR-01, NFR-02 | Ubah nama fakultas, tolak nama ganda (`409`), hapus fakultas kosong (`204`), tolak hapus fakultas yang masih berisi mahasiswa tanpa tujuan (`409 FACULTY_IN_USE`), tolak tujuan sama (`400`), lalu hapus dengan `reassignToFacultyId` dan verifikasi mahasiswa pindah secara atomik dengan `revision` bertambah serta statistik ikut diperbarui. |
 
 ## Bukti penerimaan
 
