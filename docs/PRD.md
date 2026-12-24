@@ -14,7 +14,7 @@ Rilis berhasil jika petugas dapat mendaftar dari undangan, mencatat mahasiswa, m
 | Aktor | Tujuan dan akses |
 | --- | --- |
 | Calon petugas | Mendaftar dengan kode undangan valid dan masuk setelah akun aktif. |
-| Petugas | Menambahkan, mengubah nama, dan menghapus fakultas (dengan pemindahan mahasiswa bila masih terisi), membaca dan mengoreksi data mahasiswa di seluruh fakultas, melihat kartu, riwayat dan statistik, serta membuat laporan. |
+| Petugas | Menambahkan, mengubah nama, dan menghapus fakultas (dengan pemindahan mahasiswa bila masih terisi), mengelola profil sendiri (nama tampilan, foto, kata sandi), membaca dan mengoreksi data mahasiswa di seluruh fakultas, melihat kartu, riwayat dan statistik, serta membuat laporan. |
 | Pengelola teknis | Menjalankan migrasi, mengisi daftar fakultas, dan membuat undangan melalui perintah backend. |
 | Dosen | Menerima laporan atau menyaksikan demo dengan data fiktif. |
 
@@ -35,6 +35,8 @@ Rilis berhasil jika petugas dapat mendaftar dari undangan, mencatat mahasiswa, m
 | FR-11 | Lingkungan database | Development memakai PostgreSQL lokal. Deployment server menyediakan PostgreSQL persisten dan API dalam satu stack Docker, dengan akses Android melalui Cloudflare Tunnel. Backend juga mendukung PostgreSQL eksternal melalui TLS. |
 | FR-12 | Foto mahasiswa | Petugas dapat memilih foto opsional dari galeri saat menambah data, serta mengganti atau menghapusnya saat mengoreksi data. Daftar, riwayat, detail, kartu, dan laporan memakai siluet profil saat foto belum tersedia. |
 | FR-13 | Identitas dan distribusi versi | Masuk dan Beranda menampilkan versi build serta kredit Build by BimaDev yang membuka situs pengembang. APK bertanda tangan dapat diunduh dari GitHub Release oleh pengguna yang memiliki akses. |
+| FR-14 | Profil petugas | Petugas dapat membuka halaman Profil dari avatar di header Beranda untuk mengubah nama tampilan (terpisah dari nama pengguna login), mengunggah atau menghapus foto profil, mengganti kata sandi (wajib kata sandi saat ini, minimal 12 karakter, mencabut sesi perangkat lain), mengatur tema tampilan, serta keluar dari aplikasi. |
+| FR-15 | Navigasi tombol Kembali Android | Tombol Back perangkat Android menutup layar stack terlebih dahulu, mengikuti riwayat tab bawah (`Laporan` → `Mahasiswa` → `Beranda`), lalu meminta ketukan kedua (*Tekan sekali lagi untuk keluar*) pada tab akar sebelum menutup aplikasi. |
 
 Cakupan akademik rilis pertama adalah pendataan mahasiswa dan pelaporan. Kartu merupakan tampilan referensi bagi petugas. Jadwal, nilai, prestasi, dan pembayaran berada di luar cakupan.
 

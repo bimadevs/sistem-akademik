@@ -7,6 +7,13 @@ import { z } from 'zod';
 import { digest, randomToken, transaction } from './db.ts';
 import { HttpError, isDbError, parse } from './http.ts';
 
+declare module 'fastify' {
+  interface FastifyRequest {
+    staffId: string;
+    sessionTokenDigest: Buffer;
+  }
+}
+
 const windowMs = 10 * 60 * 1000;
 const username = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,32}$/, 'Gunakan 3–32 huruf, angka, titik, garis bawah, atau tanda hubung.');
 const loginFields = z.strictObject({
@@ -19,8 +26,7 @@ const registerFields = z.strictObject({
   invitationCode: z.string().trim().min(1).max(128),
 });
 
-export async function registerAuth(app: FastifyInstance, db: Pool) {
-  const unknownAccountHash = await hash(randomToken());
+export function createRateLimiter(app: FastifyInstance) {
   const attempts = new Map<string, { count: number; expiresAt: number }>();
   const cleanup = setInterval(() => {
     for (const [key, entry] of attempts) {
@@ -29,23 +35,33 @@ export async function registerAuth(app: FastifyInstance, db: Pool) {
   }, windowMs).unref();
   app.addHook('onClose', async () => clearInterval(cleanup));
 
-  function limit(reply: FastifyReply, key: string, maximum: number) {
-    const now = Date.now();
-    const entry = attempts.get(key);
-    if (entry && entry.expiresAt > now) {
-      if (entry.count >= maximum) {
-        reply.header('Retry-After', Math.ceil((entry.expiresAt - now) / 1000));
+  return {
+    limit(reply: FastifyReply, key: string, maximum: number) {
+      const now = Date.now();
+      const entry = attempts.get(key);
+      if (entry && entry.expiresAt > now) {
+        if (entry.count >= maximum) {
+          reply.header('Retry-After', Math.ceil((entry.expiresAt - now) / 1000));
+          throw new HttpError(429, 'RATE_LIMITED', 'Terlalu banyak percobaan. Coba lagi nanti.');
+        }
+        entry.count += 1;
+        return;
+      }
+      if (attempts.size >= 10000 && !entry) {
+        reply.header('Retry-After', windowMs / 1000);
         throw new HttpError(429, 'RATE_LIMITED', 'Terlalu banyak percobaan. Coba lagi nanti.');
       }
-      entry.count += 1;
-      return;
-    }
-    if (attempts.size >= 10000 && !entry) {
-      reply.header('Retry-After', windowMs / 1000);
-      throw new HttpError(429, 'RATE_LIMITED', 'Terlalu banyak percobaan. Coba lagi nanti.');
-    }
-    attempts.set(key, { count: 1, expiresAt: now + windowMs });
-  }
+      attempts.set(key, { count: 1, expiresAt: now + windowMs });
+    },
+    clear(key: string) {
+      attempts.delete(key);
+    },
+  };
+}
+
+export async function registerAuth(app: FastifyInstance, db: Pool) {
+  const unknownAccountHash = await hash(randomToken());
+  const { limit, clear } = createRateLimiter(app);
 
   app.post('/auth/register', async (request, reply) => {
     limit(reply, `register:ip:${request.ip}`, 30);
@@ -99,7 +115,7 @@ export async function registerAuth(app: FastifyInstance, db: Pool) {
     if (!matches || !account) {
       throw new HttpError(401, 'INVALID_CREDENTIALS', 'Nama pengguna atau kata sandi salah.');
     }
-    attempts.delete(key);
+    clear(key);
     const token = randomToken();
     const { rows: [session] } = await db.query<{ expiresAt: Date }>(
       "INSERT INTO staff_sessions (id, staff_id, token_digest, expires_at) VALUES ($1, $2, $3, now() + interval '12 hours') RETURNING expires_at AS \"expiresAt\"",
@@ -116,18 +132,23 @@ function sessionDigest(request: FastifyRequest) {
 }
 
 export async function protectedRoutes(app: FastifyInstance, db: Pool) {
+  app.decorateRequest('staffId', '');
+  app.decorateRequest('sessionTokenDigest', null as unknown as Buffer);
   app.addHook('onRequest', async (request) => {
-    const { rowCount } = await db.query(
-      'SELECT 1 FROM staff_sessions WHERE token_digest = $1 AND revoked_at IS NULL AND expires_at > now()',
-      [sessionDigest(request)],
+    const tokenDigest = sessionDigest(request);
+    const { rows: [session] } = await db.query<{ staff_id: string }>(
+      'SELECT staff_id FROM staff_sessions WHERE token_digest = $1 AND revoked_at IS NULL AND expires_at > now()',
+      [tokenDigest],
     );
-    if (!rowCount) throw new HttpError(401, 'UNAUTHENTICATED', 'Sesi berakhir. Masuk kembali.');
+    if (!session) throw new HttpError(401, 'UNAUTHENTICATED', 'Sesi berakhir. Masuk kembali.');
+    request.staffId = session.staff_id;
+    request.sessionTokenDigest = tokenDigest;
   });
 
   app.get('/auth/session', async (_request, reply) => reply.code(204).send());
   app.post('/auth/logout', async (request, reply) => {
     await db.query('UPDATE staff_sessions SET revoked_at = now() WHERE token_digest = $1 AND revoked_at IS NULL',
-      [sessionDigest(request)]);
+      [request.sessionTokenDigest]);
     return reply.code(204).send();
   });
 }

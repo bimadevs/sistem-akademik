@@ -9,7 +9,8 @@ ID memakai UUID yang dihasilkan server. Timestamp memakai `timestamptz` dan sela
 | `faculties` | `id uuid`, `name varchar(120)` | PK `id`. `name` wajib dan unik. Seed awal berisi Sains dan Teknologi. |
 | `students` | `id uuid`, `nim varchar(32)`, `name varchar(120)`, `gender varchar(6)`, `faculty_id uuid`, `created_at timestamptz`, `updated_at timestamptz`, `revision integer` | PK `id`. Semua kolom wajib. `nim` unik dengan `CHECK` digit ASCII 1–32. `gender` salah satu `PRIA`, `WANITA`. FK `faculty_id → faculties.id`, penghapusan fakultas yang masih dipakai ditolak. Waktu awal `now()`. `revision` mulai 1 dan harus positif. |
 | `student_photos` | `student_id uuid`, `revision integer`, `image bytea`, `thumbnail bytea` | Satu foto per mahasiswa, FK ke `students.id` dengan `ON DELETE CASCADE`. Revisi foto mengikuti revisi mahasiswa saat foto diganti. JPEG persegi 512 px hingga 256 KiB dan 112 px hingga 12 KiB. |
-| `staff_accounts` | `id uuid`, `username varchar(32)`, `password_hash text`, `created_at timestamptz` | PK `id`. Semua kolom wajib. `username` disimpan dalam bentuk kanonis huruf kecil dan unik. |
+| `staff_accounts` | `id uuid`, `username varchar(32)`, `display_name varchar(120)`, `password_hash text`, `created_at timestamptz`, `updated_at timestamptz` | PK `id`. `username` disimpan dalam bentuk kanonis huruf kecil dan unik. `display_name` opsional (null jatuh kembali ke `username` pada respons API) dengan `CHECK` tidak kosong bila terisi. `updated_at` awal `now()`. |
+| `staff_photos` | `staff_id uuid`, `revision integer`, `image bytea`, `thumbnail bytea` | Satu foto per petugas, FK ke `staff_accounts.id` dengan `ON DELETE CASCADE`. Revisi mulai 1 dan bertambah setiap foto diganti. JPEG persegi 512 px hingga 256 KiB dan 112 px hingga 12 KiB. |
 | `staff_invitations` | `id uuid`, `code_digest bytea`, `created_at timestamptz`, `expires_at timestamptz`, `used_at timestamptz`, `used_by uuid` | PK `id`. Digest wajib dan unik. Waktu berakhir lebih besar dari waktu pembuatan. `used_at` dan `used_by` sama-sama kosong atau terisi. FK `used_by → staff_accounts.id`. |
 | `staff_sessions` | `id uuid`, `staff_id uuid`, `token_digest bytea`, `created_at timestamptz`, `expires_at timestamptz`, `revoked_at timestamptz` | PK `id`. FK `staff_id → staff_accounts.id`. Digest wajib dan unik. Waktu berakhir lebih besar dari pembuatan. Hanya `revoked_at` yang boleh kosong. |
 
@@ -28,6 +29,8 @@ Android menormalkan kolom teks sebelum mengirim nilai sesuai kontrak. Backend me
 | Nama fakultas | Pangkas spasi tepi. Terima 1–120 karakter dan tolak karakter kontrol. Gunakan batasan unik nama PostgreSQL untuk menolak nama yang sama, termasuk permintaan bersamaan. |
 | Nama pengguna | Pangkas spasi tepi, ubah ke huruf kecil, dan terima 3–32 karakter `a–z`, `0–9`, `.`, `_`, atau `-`. |
 | Kata sandi pendaftaran | Terima 12–128 karakter. Pertahankan spasi. Gunakan transport aman di production. |
+| Nama tampilan petugas | Pangkas spasi tepi, pertahankan spasi internal dan Unicode, terima 1–120 karakter. Nama pengguna login tidak diubah melalui endpoint profil. |
+| Kata sandi baru (profil) | Wajib menyertakan kata sandi saat ini, panjang 12–128 karakter, dan berbeda dari kata sandi saat ini. Kata sandi saat ini yang salah mengembalikan `400 INVALID_CURRENT_PASSWORD` (bukan `401`). |
 | Kode undangan | Pangkas spasi tepi. Bandingkan representasi digest dan tolak kode invalid, kedaluwarsa, atau terpakai dengan pesan yang sama. |
 
 ## Siklus akun dan sesi
@@ -52,7 +55,8 @@ sequenceDiagram
 - Undangan berlaku 48 jam sebagai nilai awal rancangan. Perintah menampilkan kode satu kali kepada pengelola. Simpan digest saja. Pada pendaftaran, kunci baris undangan dan periksa statusnya sebelum membuat akun. Jika insert akun gagal, rollback mempertahankan undangan.
 - Sesi absolut berlaku 12 jam sebagai nilai awal rancangan. Setelah masuk, Android menyimpan token pada penyimpanan aman. Saat aplikasi dibuka ulang, `GET /auth/session` memverifikasi statusnya. HTTP `401` menutup layar privat dan menghapus sesi lokal. Kegagalan jaringan menawarkan verifikasi ulang tanpa menganggap sesi batal.
 - Keluar mencabut sesi di server. Setelah berhasil atau server menyatakan sesi sudah tidak valid, hapus token, respons privat di memori, dan berkas laporan sementara yang dapat dibersihkan. Jika koneksi putus sebelum konfirmasi, tawarkan ulang permintaan keluar.
-- Batasi percobaan masuk dan pendaftaran per alamat sumber serta nama pengguna pada jendela waktu singkat. HTTP `429` menyertakan `Retry-After`. Respons masuk menggunakan pesan yang sama untuk akun tidak ditemukan dan kata sandi salah.
+- Batasi percobaan masuk, pendaftaran, dan perubahan kata sandi profil per alamat sumber/pengguna/akun pada jendela waktu singkat. HTTP `429` menyertakan `Retry-After`. Respons masuk menggunakan pesan yang sama untuk akun tidak ditemukan dan kata sandi salah.
+- Endpoint profil petugas meliputi `GET /profile`, `PATCH /profile` (ubah `displayName` dan/atau `photoBase64`, `null` menghapus foto), `GET /profile/photo?size=profile|thumbnail`, dan `POST /profile/password`. Perubahan kata sandi berjalan dalam satu transaksi yang memperbarui `password_hash`, `updated_at`, serta mencabut semua sesi lain (`token_digest <> current`) tanpa mengakhiri sesi perangkat aktif.
 
 ## Pembacaan, penyimpanan, dan koreksi
 

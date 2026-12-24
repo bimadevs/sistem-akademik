@@ -45,7 +45,7 @@ before(async () => {
   const grants = await readFile(new URL('../deployment/grant-runtime.sql', import.meta.url), 'utf8');
   await migrate(owner, grants);
   await migrate(owner, grants);
-  await owner.query('TRUNCATE staff_sessions, staff_invitations, staff_accounts, students, student_photos');
+  await owner.query('TRUNCATE staff_sessions, staff_invitations, staff_photos, staff_accounts, students, student_photos');
   await owner.query("DELETE FROM faculties WHERE name <> 'Sains dan Teknologi'");
   app = await createApp(receiver);
 });
@@ -78,7 +78,9 @@ test('QA-01 dan QA-02 — undangan atomik, kedaluwarsa, dan rollback nama penggu
 
 test('QA-03 dan QA-04 — proteksi rute, validasi sesi, pencabutan, batas percobaan', options, async () => {
   for (const [method, path] of [
-    ['GET', '/auth/session'], ['POST', '/auth/logout'], ['GET', '/faculties'],
+    ['GET', '/auth/session'], ['POST', '/auth/logout'],
+    ['GET', '/profile'], ['PATCH', '/profile'], ['GET', '/profile/photo'], ['POST', '/profile/password'],
+    ['GET', '/faculties'],
     ['PATCH', `/faculties/${randomUUID()}`], ['DELETE', `/faculties/${randomUUID()}`],
     ['GET', '/students'],
     ['POST', '/students'], ['GET', '/students/statistics'], ['GET', '/reports/students'],
@@ -323,4 +325,88 @@ test('QA-22 — ubah nama fakultas dan hapus dengan pemindahan mahasiswa atomik'
     byFaculty: { faculty: { id: string }; count: number }[];
   };
   assert.ok(!stats.byFaculty.some((entry) => entry.faculty.id === source.id));
+});
+
+test('QA-23 — profil petugas, foto, ubah kata sandi, dan pencabutan sesi perangkat lain', options, async () => {
+  const profileUser = 'petugas.profil';
+  const initialPassword = 'Sandi Awal Profil 123';
+  const nextPassword = 'Sandi Baru Profil 456';
+  const inviteCode = await issueInvitation(owner);
+  assert.equal((await call('POST', '/auth/register', {
+    username: profileUser, password: initialPassword, invitationCode: inviteCode,
+  })).statusCode, 201);
+
+  const sessionA = (await call('POST', '/auth/login', {
+    username: profileUser, password: initialPassword,
+  })).json().token as string;
+  const sessionB = (await call('POST', '/auth/login', {
+    username: profileUser, password: initialPassword,
+  })).json().token as string;
+
+  const initial = (await call('GET', '/profile', undefined, sessionA)).json();
+  assert.equal(initial.username, profileUser);
+  assert.equal(initial.displayName, profileUser);
+  assert.equal(initial.photoRevision, null);
+
+  assert.equal((await call('PATCH', '/profile', { displayName: '   ' }, sessionA)).statusCode, 400);
+  assert.equal((await call('PATCH', '/profile', { displayName: 'A\nB' }, sessionA)).statusCode, 400);
+  assert.equal((await call('PATCH', '/profile', { photoBase64: 'bukan-jpeg' }, sessionA)).statusCode, 400);
+
+  const renamed = (await call('PATCH', '/profile', { displayName: '  Admin Akademik UBD  ' }, sessionA)).json();
+  assert.equal(renamed.displayName, 'Admin Akademik UBD');
+  assert.equal(renamed.username, profileUser);
+
+  const jpeg1 = (await sharp({
+    create: { width: 120, height: 120, channels: 3, background: { r: 0, g: 113, b: 227 } },
+  }).jpeg({ quality: 85 }).toBuffer()).toString('base64');
+  const jpeg2 = (await sharp({
+    create: { width: 120, height: 120, channels: 3, background: { r: 28, g: 32, b: 38 } },
+  }).jpeg({ quality: 85 }).toBuffer()).toString('base64');
+
+  const withPhoto = (await call('PATCH', '/profile', { photoBase64: jpeg1 }, sessionA)).json();
+  assert.equal(withPhoto.photoRevision, 1);
+
+  const profilePhoto = await call('GET', '/profile/photo?size=profile', undefined, sessionA);
+  assert.equal(profilePhoto.statusCode, 200);
+  assert.ok(Buffer.from(profilePhoto.json().photoBase64, 'base64').subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])));
+
+  const thumbPhoto = await call('GET', '/profile/photo?size=thumbnail', undefined, sessionA);
+  assert.equal(thumbPhoto.statusCode, 200);
+  assert.ok(Buffer.from(thumbPhoto.json().photoBase64, 'base64').subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])));
+
+  const replaced = (await call('PATCH', '/profile', { photoBase64: jpeg2 }, sessionA)).json();
+  assert.equal(replaced.photoRevision, 2);
+
+  const removed = (await call('PATCH', '/profile', { photoBase64: null }, sessionA)).json();
+  assert.equal(removed.photoRevision, null);
+  const missingPhoto = await call('GET', '/profile/photo', undefined, sessionA);
+  assert.equal(missingPhoto.statusCode, 404);
+  assert.equal(missingPhoto.json().code, 'PHOTO_NOT_FOUND');
+
+  const wrongCurrent = await call('POST', '/profile/password', {
+    currentPassword: 'salah banget 123', newPassword: nextPassword,
+  }, sessionA);
+  assert.equal(wrongCurrent.statusCode, 400);
+  assert.equal(wrongCurrent.json().code, 'INVALID_CURRENT_PASSWORD');
+  assert.ok(wrongCurrent.json().fieldErrors.currentPassword.length);
+  assert.equal((await call('GET', '/auth/session', undefined, sessionA)).statusCode, 204);
+
+  const samePassword = await call('POST', '/profile/password', {
+    currentPassword: initialPassword, newPassword: initialPassword,
+  }, sessionA);
+  assert.equal(samePassword.statusCode, 400);
+
+  const changed = await call('POST', '/profile/password', {
+    currentPassword: initialPassword, newPassword: nextPassword,
+  }, sessionA);
+  assert.equal(changed.statusCode, 204);
+
+  assert.equal((await call('GET', '/auth/session', undefined, sessionA)).statusCode, 204);
+  assert.equal((await call('GET', '/auth/session', undefined, sessionB)).statusCode, 401);
+  assert.equal((await call('POST', '/auth/login', {
+    username: profileUser, password: initialPassword,
+  })).statusCode, 401);
+  assert.equal((await call('POST', '/auth/login', {
+    username: profileUser, password: nextPassword,
+  })).statusCode, 200);
 });

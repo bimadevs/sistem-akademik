@@ -10,12 +10,12 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
-      "versionCode": 102,
+      "versionCode": 103,
       "adaptiveIcon": {
         "backgroundColor": "#F1F3F7",
         "foregroundImage": "./assets/images/ubd-adaptive.png"
       },
-      "predictiveBackGestureEnabled": true,
+      "predictiveBackGestureEnabled": false,
       "package": "app.sistemakademik.ubd"
     },
     "web": {

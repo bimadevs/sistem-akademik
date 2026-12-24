@@ -1,12 +1,176 @@
+<div align="center">
+
+<img src="assets/images/ubd-emblem.png" alt="Logo Universitas Buddhi Dharma" width="88" />
+
 # Akademik UBD
 
-Aplikasi Android untuk pendataan mahasiswa internal Universitas Buddhi Dharma. Petugas menggunakan undangan untuk membuat akun, mengelola data, dan menyiapkan laporan A4. [Spesifikasi](docs/spesifikasi-sistem.md) · [Desain Android](DESIGN.md)
+**Aplikasi Android internal untuk pendataan mahasiswa, manajemen fakultas, dan pelaporan A4 Universitas Buddhi Dharma.**
 
-Contoh laporan memakai data fiktif dari PostgreSQL lokal. [PDF contoh](artifacts/Laporan-Mahasiswa-contoh.pdf)
+Dibangun dengan Expo SDK 58 & React Native 0.88 bergaya desain terinspirasi Apple dengan animasi *fluid spring*, didukung backend Fastify 5 + PostgreSQL dan ekspor PDF A4 multi-halaman.
 
-## Mulai development
+<p>
+  <a href="https://github.com/bimadevs/sistem-akademik/releases/latest">
+    <img src="https://img.shields.io/github/v/release/bimadevs/sistem-akademik?style=flat-square&color=0071E3&label=Release" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/bimadevs/sistem-akademik/actions/workflows/android-apk.yml">
+    <img src="https://github.com/bimadevs/sistem-akademik/actions/workflows/android-apk.yml/badge.svg" alt="Android APK CI" />
+  </a>
+  <a href="https://github.com/bimadevs/sistem-akademik/actions/workflows/api-image.yml">
+    <img src="https://github.com/bimadevs/sistem-akademik/actions/workflows/api-image.yml/badge.svg" alt="Docker Stack CI" />
+  </a>
+</p>
 
-Siapkan Node.js 24, npm, PostgreSQL lokal, dan perangkat Android atau emulator. Skrip penyiapan database memakai Python 3 dan koneksi admin lokal melalui `psql`. Untuk provisioning manual, atur role PostgreSQL runtime dan role migrasi yang terpisah, lalu isi [.env.example](.env.example) sebagai `.env.local`.
+<p>
+  <img src="https://img.shields.io/badge/Expo-~58.1-000020?style=flat-square&logo=expo&logoColor=white" alt="Expo 58" />
+  <img src="https://img.shields.io/badge/React_Native-0.88-20232A?style=flat-square&logo=react&logoColor=61DAFB" alt="React Native 0.88" />
+  <img src="https://img.shields.io/badge/Fastify-5-000000?style=flat-square&logo=fastify&logoColor=white" alt="Fastify 5" />
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/TypeScript-6-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 6" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-4B5563?style=flat-square" alt="MIT License" />
+  </a>
+</p>
+
+<p>
+  <a href="#pratinjau-aplikasi">Pratinjau</a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://github.com/bimadevs/sistem-akademik/releases/latest">Unduh APK Terbaru</a>
+  &nbsp;&middot;&nbsp;
+  <a href="artifacts/Laporan-Mahasiswa-contoh.pdf">Contoh PDF A4</a>
+  &nbsp;&middot;&nbsp;
+  <a href="docs/spesifikasi-sistem.md">Spesifikasi</a>
+  &nbsp;&middot;&nbsp;
+  <a href="docs/openapi.yaml">OpenAPI 3.1</a>
+  &nbsp;&middot;&nbsp;
+  <a href="docs/OPERATIONS.md">Operasional</a>
+</p>
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/images/academic-banner.gif" />
+  <source media="(prefers-color-scheme: light)" srcset="assets/images/academic-banner-light.gif" />
+  <img src="assets/images/academic-banner-light.gif" alt="Pratinjau Banner Akademik UBD" width="680" />
+</picture>
+
+</div>
+
+---
+
+## Pratinjau Aplikasi
+
+Tangkapan layar asli dari aplikasi Android **Akademik UBD** yang menampilkan tema terang/gelap adaptif serta alur utama pendataan dan pelaporan.
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <img src="assets/screenshots/beranda-dark.jpeg" alt="Beranda Akademik UBD (Dark Mode)" width="230" /><br />
+      <strong>Beranda (Dark Mode)</strong><br />
+      <sub>Hero KPI, pencarian &amp; pintasan Bento</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="assets/screenshots/beranda-light.jpeg" alt="Beranda Akademik UBD (Light Mode)" width="230" /><br />
+      <strong>Beranda (Light Mode)</strong><br />
+      <sub>Tema adaptif Silver-Blue &amp; tekstur latar</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="assets/screenshots/data-mahasiswa.jpeg" alt="Daftar Data Mahasiswa" width="230" /><br />
+      <strong>Data Mahasiswa</strong><br />
+      <sub>Pencarian NIM/nama, sortir &amp; filter</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <img src="assets/screenshots/kartu-mahasiswa.jpeg" alt="Kartu Mahasiswa Digital" width="230" /><br />
+      <strong>Kartu Mahasiswa</strong><br />
+      <sub>ID digital interaktif dua sisi</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="assets/screenshots/fakultas.jpeg" alt="Halaman Kelola Fakultas" width="230" /><br />
+      <strong>Kelola Fakultas</strong><br />
+      <sub>Tambah, ubah nama &amp; hapus transaksional</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="assets/screenshots/laporan.jpeg" alt="Pratinjau Laporan PDF A4" width="230" /><br />
+      <strong>Laporan PDF A4</strong><br />
+      <sub>Pratinjau snapshot tunggal siap cetak</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+## Fitur Utama
+
+| Kemampuan | Detail |
+| --- | --- |
+| **Autentikasi & Undangan Petugas** | Pendaftaran akun berbasis kode undangan privat sekali pakai, hashing kata sandi `Argon2`, penyimpanan token sesi aman di `expo-secure-store`, pemulihan sesi otomatis, serta pembatasan laju (*rate limiting*). |
+| **Pendataan & Pencarian Mahasiswa** | Pencarian berdasarkan nama atau NIM unik, filter per fakultas, unggah & kompresi foto opsional di server (`sharp`), proteksi konflik pembaruan berbasis `revision`, dan **Kartu Mahasiswa** digital interaktif. |
+| **Manajemen Fakultas Transaksional** | Tambah, ubah nama, dan hapus fakultas dengan penjagaan `ON DELETE RESTRICT`. Jika fakultas masih memiliki mahasiswa, penghapusan memindahkan seluruh mahasiswa ke fakultas tujuan secara atomik dalam satu transaksi PostgreSQL. |
+| **Statistik & Riwayat Pendataan** | Ringkasan KPI (total mahasiswa, fakultas, dan rasio Pria/Wanita) serta daftar pencatatan terbaru yang disinkronkan melalui TanStack Query. |
+| **Pratinjau & Laporan PDF A4** | Satu snapshot dataset untuk pratinjau layar dan dokumen PDF A4 multi-halaman (`expo-print` & `expo-sharing`) lengkap dengan foto atau siluet — lihat [Laporan-Mahasiswa-contoh.pdf](artifacts/Laporan-Mahasiswa-contoh.pdf). |
+| **Desain & Aksesibilitas** | Sistem desain terinspirasi Apple ([DESIGN.md](DESIGN.md)) dengan mode terang/gelap adaptif, tekstur latar halus, *Floating Dock* beranimasi *fluid spring*, label TalkBack, target sentuh `≥ 48 dp`, dan kepatuhan `ReduceMotion.System`. |
+
+## Arsitektur
+
+```mermaid
+flowchart LR
+  Android["Android App\n(Expo Router · Reanimated · TanStack Query · PDF A4)"]
+  Edge["HTTPS / Cloudflare Tunnel"]
+  API["Fastify 5 API\n(ubd_academic_runtime)"]
+  DB[("PostgreSQL\n(ubd_academic)")]
+  Migrate["Migrator Container\n(ubd_academic_migrator)"]
+
+  Android -->|"REST JSON /api/v1"| Edge
+  Edge -->|"Reverse Proxy"| API
+  API -->|"Unix Socket\n(network_mode: none)"| DB
+  Migrate -->|"Skema & grant-runtime.sql"| DB
+```
+
+### Stack Teknologi
+
+| Lapisan | Teknologi | Keterangan |
+| --- | --- | --- |
+| **Mobile Android** | Expo `~58.1`, React Native `0.88`, React `19.3`, Expo Router `~58.1`, Reanimated `4.7`, TanStack Query `5`, `@expo/ui` | Navigasi berbasis file, *Floating Dock*, `expo-print`, `expo-secure-store`, dan `reactCompiler` |
+| **Backend API** | Node.js `24+`, Fastify `5`, TypeScript `6`, Zod `4`, `@node-rs/argon2`, `sharp`, `pg` | Validasi ketat di server, autentikasi sesi, pemrosesan foto, dan transaksi atomik |
+| **Database** | PostgreSQL | Pemisahan role `ubd_academic_runtime` dan `ubd_academic_migrator` dengan kendala relasional penuh |
+| **Delivery & CI/CD** | GitHub Actions, Docker Compose, Cloudflare Tunnel | Build signed APK, image Docker multi-arsitektur GHCR (`linux/amd64`, `linux/arm64`), dan rilis otomatis |
+
+## Struktur Repositori
+
+```text
+sistem-akademik/
+├── .github/workflows/   # Pipeline build APK, rilis GitHub, dan image Docker GHCR
+├── artifacts/           # Contoh laporan PDF A4 (data fiktif)
+├── assets/              # Logo UBD, banner, tekstur latar, dan screenshot pratinjau
+├── deploy/
+│   └── compose.yaml     # Stack produksi API + PostgreSQL + migrasi otomatis
+├── docs/                # PRD, Arsitektur, System Design, UX, ADR, QA, OpenAPI, Operasi
+├── scripts/             # Utilitas setup DB lokal, generator banner, dan validasi rilis
+├── server/
+│   ├── deployment/      # Script grant hak akses role runtime PostgreSQL
+│   ├── migrations/      # Migrasi skema PostgreSQL berurutan
+│   ├── src/             # Aplikasi Fastify, auth, mahasiswa, foto, dan operasi CLI
+│   └── test/            # Uji integrasi API & database (_test)
+└── src/
+    ├── app/             # Rute & layout Expo Router (tab, stack, kartu, detail)
+    ├── components/      # Tema, komponen UI, kontrol pilihan, dan primitif animasi
+    ├── features/        # Modul layar autentikasi, beranda, mahasiswa, dan laporan
+    └── lib/             # Klien API, sesi, format, dan generator HTML laporan A4
+```
+
+## Mulai Development
+
+### Prasyarat
+
+- Node.js `24+` dan `npm`
+- PostgreSQL lokal
+- Python 3 dan `psql` (untuk skrip penyiapan database otomatis)
+- Perangkat Android fisik atau emulator
+
+### Instalasi & Menjalankan Backend
+
+Untuk provisioning manual dengan role runtime dan migrasi yang terpisah, salin [.env.example](.env.example) menjadi `.env.local` terlebih dahulu lalu sesuaikan nilainya.
 
 ```sh
 npm ci
@@ -16,7 +180,9 @@ npm --prefix server run migrate
 npm --prefix server start
 ```
 
-Backend membaca `.env.local` dari root. Pengelola membuat undangan dan membagikannya kepada petugas secara privat. Seed opsional menambahkan 54 catatan fiktif untuk menguji pencarian, statistik, dan laporan lebih dari satu halaman.
+Backend membaca `.env.local` dari root repositori.
+
+### Undangan Petugas, Data Fiktif & Expo
 
 ```sh
 npm --prefix server run invite
@@ -24,19 +190,48 @@ npm --prefix server run seed
 npm start
 ```
 
-Alamat default emulator adalah `http://10.0.2.2:3001/api/v1`. Untuk perangkat fisik, isi `EXPO_PUBLIC_API_URL` dengan alamat LAN komputer backend beserta `/api/v1`, lalu mulai ulang Metro. Kedua perangkat harus dapat saling menjangkau. Endpoint kesiapan mengembalikan HTTP 204 jika API dan database siap.
+- `invite` membuat kode undangan baru untuk dibagikan secara privat kepada calon petugas.
+- `seed` menambahkan 54 data mahasiswa fiktif (opsional) untuk menguji pencarian, statistik, dan laporan PDF multi-halaman.
 
-## Build APK demo dengan GitHub Actions
+> [!TIP]
+> Alamat backend default untuk **emulator Android** adalah `http://10.0.2.2:3001/api/v1`. Untuk **perangkat fisik**, atur `EXPO_PUBLIC_API_URL` ke alamat LAN komputer backend beserta `/api/v1`, lalu mulai ulang Metro. Endpoint `GET /api/v1/health/ready` mengembalikan `HTTP 204` saat API dan PostgreSQL siap.
 
-Jalankan workflow **Build Android demo APK** dari tab **Actions** di GitHub. Isi `api_url` dengan alamat backend yang bisa dijangkau perangkat Android, termasuk `/api/v1`. Contohnya `http://192.168.1.10:3001/api/v1` jika backend berjalan di jaringan lokal.
+## Deploy & Rilis
 
-Setelah workflow lulus, unduh artefak **Akademik-UBD-demo** yang berisi APK dan checksum SHA-256. Build berjalan di runner GitHub. Profil demo memakai paket `app.sistemakademik.ubd.demo` dan mengizinkan HTTP untuk backend lokal. APK berjalan tanpa Metro. Backend tetap perlu aktif saat demo.
+### Docker Compose & Cloudflare Tunnel
 
-Profil production memakai HTTPS dan paket Android tanpa akhiran `.demo`. [Operasional dan rilis](docs/OPERATIONS.md)
+File [deploy/compose.yaml](deploy/compose.yaml) menjalankan tiga layanan terintegrasi:
 
-## Deploy dengan Docker dan Cloudflare Tunnel
+- **`db`** (`ghcr.io/bimadevs/sistem-akademik-db`) — PostgreSQL dengan penyimpanan persisten dan akses **Unix socket** (`network_mode: none`, tanpa eksposur port jaringan).
+- **`migrate`** — menjalankan migrasi skema dan `deployment/grant-runtime.sql` secara otomatis sebelum API aktif.
+- **`api`** (`ghcr.io/bimadevs/sistem-akademik-api`) — mengekspos port loopback lokal (`API_HOST_PORT`, default `43001`) untuk diarahkan ke Cloudflare Tunnel.
 
-Satu file Compose menjalankan API, PostgreSQL dengan penyimpanan persisten, dan migrasi otomatis. Image dibangun di GitHub Actions. Setelah `docker compose pull` dan `docker compose up -d --wait`, arahkan tunnel Cloudflare yang sudah Anda kelola ke port lokal yang dipilih melalui `API_HOST_PORT`. URL untuk Expo Go dan APK adalah `https://expo.bimadev.my.id/api/v1`. [Panduan deploy langkah demi langkah](docs/OPERATIONS.md#deploy-dengan-docker-dan-cloudflare-tunnel)
+```sh
+docker compose pull
+docker compose up -d --wait
+```
+
+Arahkan Cloudflare Tunnel ke port lokal `API_HOST_PORT`. URL produksi untuk aplikasi adalah `https://expo.bimadev.my.id/api/v1`. Lihat panduan lengkap di [Operasional — Deploy dengan Docker dan Cloudflare Tunnel](docs/OPERATIONS.md#deploy-dengan-docker-dan-cloudflare-tunnel).
+
+### Build APK via GitHub Actions
+
+- **Rilis Production**: Push tag beranotasi `vMAJOR.MINOR.PATCH` pada commit `master` untuk memicu workflow **Build Android APK and publish release**. Pipeline memvalidasi kesesuaian versi & `expo.android.versionCode` melalui `scripts/check-release.mjs`, membangun signed APK (`app.sistemakademik.ubd`, HTTPS), mempublikasikan image Docker berversi ke GHCR, lalu menerbitkan GitHub Release berisi APK dan checksum `.sha256`.
+- **Build APK Demo**: Jalankan workflow **Build Android APK and publish release** secara manual (`workflow_dispatch`) dari tab **Actions** dengan mengisi input `api_url` beserta `/api/v1` (contoh: `http://192.168.1.10:3001/api/v1`). Setelah lulus, unduh artefak **Akademik-UBD-demo** (`app.sistemakademik.ubd.demo`, mengizinkan HTTP lokal dan berjalan tanpa Metro).
+
+<details>
+<summary>Ringkasan Endpoint API (OpenAPI 3.1)</summary>
+
+Base path: `/api/v1` — kontrak skema lengkap tersedia di [docs/openapi.yaml](docs/openapi.yaml).
+
+| Grup | Endpoint | Deskripsi |
+| --- | --- | --- |
+| **Kesehatan** | `GET /health/ready` | Cek kesiapan API dan koneksi PostgreSQL (`204` / `503`) |
+| **Autentikasi** | `POST /auth/register`, `POST /auth/login`, `GET /auth/session`, `POST /auth/logout` | Pendaftaran undangan, login, pemeriksaan sesi aktif, dan logout |
+| **Fakultas** | `GET /faculties`, `POST /faculties`, `PATCH /faculties/{id}`, `DELETE /faculties/{id}` | Daftar, tambah, ubah nama, dan hapus fakultas (mendukung pemindahan mahasiswa atomik) |
+| **Mahasiswa** | `GET /students`, `POST /students`, `GET /students/{id}`, `PATCH /students/{id}`, `GET/PUT/DELETE /students/{id}/photo` | Pencarian & paginasi, tambah/koreksi dengan `revision`, dan pengelolaan foto |
+| **Statistik & Laporan** | `GET /students/statistics`, `GET /reports/students` | Agregasi KPI serta snapshot dataset tunggal untuk pratinjau dan PDF A4 |
+
+</details>
 
 ## Pemeriksaan
 
@@ -47,4 +242,26 @@ npm --prefix server run typecheck
 npm --prefix server test
 ```
 
-Uji integrasi memakai database terpisah berakhiran `_test` dan mengganti data fixture di sana. Catat pengujian Android sesuai [matriks QA](docs/TEST-PLAN.md).
+Uji integrasi dijalankan terhadap database terpisah berakhiran `_test` dan akan memperbarui data fixture di sana. Catat bukti verifikasi perangkat Android sesuai [Matriks QA](docs/TEST-PLAN.md).
+
+## Dokumentasi
+
+| Dokumen | Cakupan |
+| --- | --- |
+| [Spesifikasi Sistem](docs/spesifikasi-sistem.md) | Indeks paket spesifikasi dan keputusan desain |
+| [Context & Glosarium](CONTEXT.md) | Istilah akademik, peran petugas, dan bahasa domain |
+| [Product Summary](PRODUCT.md) | Ringkasan tujuan, batasan, komitmen merek, dan aksesibilitas |
+| [PRD](docs/PRD.md) | Kebutuhan produk, hak akses, ruang lingkup, dan skenario demo |
+| [Architecture](docs/ARCHITECTURE.md) | Diagram sistem, kepemilikan komponen, dan batas kepercayaan |
+| [System Design](docs/SYSTEM-DESIGN.md) | Model PostgreSQL, aturan transaksi, sesi, dan alur laporan |
+| [UX Specification](docs/UX-SPEC.md) | Peta layar Android, navigasi, dan keadaan interaksi |
+| [Design System](DESIGN.md) | Arah visual, token warna terang/gelap, komponen, dan motion |
+| [OpenAPI 3.1](docs/openapi.yaml) | Kontrak endpoint, validasi request/response, dan kode HTTP |
+| [ADR 0001](docs/adr/0001-dataset-laporan-dan-pdf-android.md) | Keputusan dataset tunggal untuk pratinjau dan PDF Android |
+| [Test Plan](docs/TEST-PLAN.md) | Keterlacakan kebutuhan ke kasus uji dan matriks QA |
+| [Operations](docs/OPERATIONS.md) | Setup lokal, deploy Docker/Tunnel, backup, dan prosedur rilis |
+| [Tasks](docs/TASKS.md) | Daftar pekerjaan dan pelacakan verifikasi |
+
+## Lisensi
+
+Proyek ini dirilis di bawah lisensi [MIT](LICENSE).

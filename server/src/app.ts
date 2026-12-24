@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 
 import { protectedRoutes, registerAuth } from './auth.ts';
 import { HttpError } from './http.ts';
+import { registerProfile } from './profile.ts';
 import { registerStudents } from './students.ts';
 
 export async function createApp(db: Pool, logging = false) {
@@ -46,7 +47,7 @@ export async function createApp(db: Pool, logging = false) {
   app.register(async (api) => {
     api.get('/health/ready', async (_request, reply) => {
       try {
-        await db.query('SELECT (SELECT id FROM faculties LIMIT 1), (SELECT student_id FROM student_photos LIMIT 1)');
+        await db.query('SELECT (SELECT id FROM faculties LIMIT 1), (SELECT student_id FROM student_photos LIMIT 1), (SELECT staff_id FROM staff_photos LIMIT 1)');
         return reply.code(204).send();
       } catch {
         return reply.code(503).send({ code: 'UNAVAILABLE', message: 'Layanan belum siap.' });
@@ -55,6 +56,7 @@ export async function createApp(db: Pool, logging = false) {
     await registerAuth(api, db);
     api.register(async (secured) => {
       await protectedRoutes(secured, db);
+      registerProfile(secured, db);
       registerStudents(secured, db);
     });
   }, { prefix: '/api/v1' });

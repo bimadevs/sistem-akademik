@@ -86,6 +86,78 @@ paths:
         '204': {description: Sesi dicabut}
         '401': {$ref: '#/components/responses/Error'}
         default: {$ref: '#/components/responses/Error'}
+  /profile:
+    get:
+      operationId: getProfile
+      summary: Ambil profil petugas yang sedang masuk
+      responses:
+        '200':
+          description: Profil petugas
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffProfile'}
+        '401': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateProfile
+      summary: Perbarui nama tampilan atau foto profil petugas
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StaffProfileUpdate'}
+      responses:
+        '200':
+          description: Profil diperbarui
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffProfile'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /profile/photo:
+    get:
+      operationId: getProfilePhoto
+      summary: Ambil foto profil petugas aktif
+      parameters:
+        - name: size
+          in: query
+          schema: {type: string, enum: [profile, thumbnail], default: profile}
+      responses:
+        '200':
+          description: Foto profil JPEG terenkode base64
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [photoBase64]
+                properties:
+                  photoBase64: {type: string, contentEncoding: base64, contentMediaType: image/jpeg}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /profile/password:
+    post:
+      operationId: changePassword
+      summary: Ubah kata sandi petugas dan cabut sesi perangkat lain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: {type: string, minLength: 1, maxLength: 128, writeOnly: true}
+                newPassword: {type: string, minLength: 12, maxLength: 128, writeOnly: true}
+      responses:
+        '204': {description: Kata sandi diperbarui dan sesi lain dicabut}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/RateLimit'}
+        default: {$ref: '#/components/responses/Error'}
   /faculties:
     get:
       operationId: listFaculties
@@ -409,6 +481,31 @@ components:
       required: [name]
       properties:
         name: {type: string, minLength: 1, maxLength: 120}
+    StaffProfile:
+      type: object
+      required: [id, username, displayName, createdAt, updatedAt, photoRevision]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        username: {type: string, minLength: 3, maxLength: 32}
+        displayName: {type: string, minLength: 1, maxLength: 120}
+        createdAt: {$ref: '#/components/schemas/Timestamp'}
+        updatedAt: {$ref: '#/components/schemas/Timestamp'}
+        photoRevision:
+          description: Revisi foto profil saat ini. Null jika belum memiliki foto.
+          anyOf:
+            - $ref: '#/components/schemas/Revision'
+            - {type: 'null'}
+    StaffProfileUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        displayName: {type: string, minLength: 1, maxLength: 120}
+        photoBase64:
+          description: String mengganti foto, null menghapus foto, dan field yang dihilangkan mempertahankan foto.
+          anyOf:
+            - $ref: '#/components/schemas/StudentPhotoUpload'
+            - {type: 'null'}
     Student:
       type: object
       required: [id, nim, name, gender, faculty, createdAt, updatedAt, revision, photoRevision]
@@ -462,10 +559,13 @@ components:
             - VALIDATION_ERROR
             - INVALID_INVITATION
             - INVALID_CREDENTIALS
+            - INVALID_CURRENT_PASSWORD
+            - PHOTO_NOT_FOUND
             - UNAUTHENTICATED
             - NOT_FOUND
             - USERNAME_EXISTS
             - FACULTY_EXISTS
+            - FACULTY_IN_USE
             - NIM_EXISTS
             - STALE_REVISION
             - PAYLOAD_TOO_LARGE

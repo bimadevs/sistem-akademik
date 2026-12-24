@@ -2,6 +2,14 @@ import { fetch } from 'expo/fetch';
 import { Platform } from 'react-native';
 
 export type Faculty = { id: string; name: string };
+export type StaffProfile = {
+  id: string;
+  username: string;
+  displayName: string;
+  createdAt: string;
+  updatedAt: string;
+  photoRevision: number | null;
+};
 export type Gender = 'PRIA' | 'WANITA';
 export type Student = {
   id: string; nim: string; name: string; gender: Gender; faculty: Faculty;

@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AccessibilityInfo,
-  Alert,
   ScrollView,
   StyleSheet,
   View,
@@ -12,7 +11,7 @@ import {
 
 import { AppCredit } from '@/components/academic/app-credit';
 import { ApplePressable, Reveal, SkeletonBlock } from '@/components/academic/motion';
-import { StoredStudentAvatar } from '@/components/academic/student-avatar';
+import { StoredProfileAvatar, StoredStudentAvatar } from '@/components/academic/student-avatar';
 import { radii, useAppearance, useIsDark, usePalette } from '@/components/academic/theme';
 import {
   AppIcon,
@@ -25,7 +24,7 @@ import {
   Surface,
   type IconName,
 } from '@/components/academic/ui';
-import { describe, type Faculty, type Statistics, type StudentPage } from '@/lib/api';
+import { type Faculty, type StaffProfile, type Statistics, type StudentPage } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
 const gifDark = require('@/assets/images/academic-banner.gif');
@@ -44,6 +43,7 @@ type SecondaryShortcut = {
   caption: string;
   icon: IconName;
   href: Href;
+  push?: boolean;
   miniBars?: boolean;
 };
 
@@ -51,13 +51,15 @@ export function Home() {
   const palette = usePalette();
   const dark = useIsDark();
   const { mode, cycleMode } = useAppearance();
-  const { api, signOut } = useSession();
+  const { api } = useSession();
   const { width, fontScale } = useWindowDimensions();
   const [reduced, setReduced] = useState(true);
   const [badGif, setBadGif] = useState(false);
-  const [issue, setIssue] = useState('');
-  const leaving = useRef(false);
 
+  const profile = useQuery({
+    queryKey: ['profile'],
+    queryFn: ({ signal }) => api<StaffProfile>('/profile', { signal }),
+  });
   const stats = useQuery({
     queryKey: ['statistics'],
     queryFn: ({ signal }) => api<Statistics>('/students/statistics', { signal }),
@@ -111,12 +113,14 @@ export function Home() {
       caption: facultyCount !== undefined ? `${facultyCount} unit` : 'Daftar unit',
       icon: 'account-balance',
       href: '/fakultas',
+      push: true,
     },
     {
       label: 'Kartu Mahasiswa',
       caption: 'ID digital',
       icon: 'badge',
       href: '/kartu',
+      push: true,
     },
     {
       label: 'Riwayat Pendataan',
@@ -129,25 +133,13 @@ export function Home() {
       caption: 'Distribusi data',
       icon: 'bar-chart',
       href: '/statistik',
+      push: true,
       miniBars: true,
     },
   ];
   const secondaryRows = fourCols
     ? [secondaryShortcuts]
     : [secondaryShortcuts.slice(0, 2), secondaryShortcuts.slice(2, 4)];
-
-  async function leave() {
-    if (leaving.current) return;
-    leaving.current = true;
-    setIssue('');
-    try {
-      await signOut();
-    } catch (error) {
-      setIssue(describe(error));
-    } finally {
-      leaving.current = false;
-    }
-  }
 
   const openSearch = () => {
     router.navigate({
@@ -163,31 +155,31 @@ export function Home() {
         <View style={{ flex: 1 }}>
           <Brand compact />
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <IconButton
             name={themeBtn.icon}
             label={themeBtn.label}
             onPress={cycleMode}
             tone={mode === 'system' ? 'ink' : 'primary'}
           />
-          <IconButton
-            name="logout"
-            label="Keluar"
-            onPress={() =>
-              Alert.alert(
-                'Keluar dari aplikasi?',
-                'Masuk kembali untuk membuka data mahasiswa.',
-                [
-                  { text: 'Batal', style: 'cancel' },
-                  { text: 'Keluar', style: 'destructive', onPress: () => void leave() },
-                ],
-              )
-            }
-          />
+          <ApplePressable
+            accessibilityRole="button"
+            accessibilityLabel="Buka profil petugas"
+            onPress={() => router.push('/profil')}
+            scaleTo={0.92}
+            contentStyle={styles.profileTouch}
+          >
+            <View
+              style={[
+                styles.profileFrame,
+                { backgroundColor: palette.surface, borderColor: palette.divider },
+              ]}
+            >
+              <StoredProfileAvatar profile={profile.data} size={36} thumbnail />
+            </View>
+          </ApplePressable>
         </View>
       </View>
-
-      {!!issue && <Message text={issue} error />}
 
       {/* Flagship Gallery Hero Stage */}
       <IdentityPanel
@@ -441,7 +433,7 @@ export function Home() {
                   key={item.label}
                   accessibilityRole="button"
                   accessibilityLabel={item.label}
-                  onPress={() => router.navigate(item.href)}
+                  onPress={() => (item.push ? router.push(item.href) : router.navigate(item.href))}
                   scaleTo={0.95}
                   style={{ flex: 1 }}
                   contentStyle={[
@@ -579,7 +571,7 @@ export function Home() {
               <ApplePressable
                 accessibilityRole="button"
                 accessibilityLabel="Buka halaman statistik"
-                onPress={() => router.navigate('/statistik')}
+                onPress={() => router.push('/statistik')}
                 scaleTo={0.95}
                 contentStyle={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 4 }}
               >
@@ -662,6 +654,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: 48,
     gap: 10,
+  },
+  profileTouch: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+  },
+  profileFrame: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   kpiStrip: {
     flexDirection: 'row',

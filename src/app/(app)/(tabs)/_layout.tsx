@@ -1,8 +1,8 @@
 import { GlassView, isGlassEffectAPIAvailable } from 'expo-glass-effect';
 import { Image } from 'expo-image';
-import { Tabs } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { Keyboard, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { router, Tabs, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { BackHandler, Keyboard, Platform, StyleSheet, ToastAndroid, View, useWindowDimensions } from 'react-native';
 import Animated, {
   ReduceMotion,
   useAnimatedStyle,
@@ -15,8 +15,6 @@ import Animated, {
 import { ApplePressable } from '@/components/academic/motion';
 import { radii, useIsDark, usePalette } from '@/components/academic/theme';
 import { AppIcon, Copy, type IconName } from '@/components/academic/ui';
-
-export const unstable_settings = { anchor: 'beranda' };
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -411,9 +409,28 @@ const renderFloatingDock = (props: TabBarProps) => <FloatingDock {...props} />;
 export default function TabLayout() {
   const { width } = useWindowDimensions();
   const wide = width >= 600;
+  const lastBackPress = useRef(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'android') return undefined;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (router.canGoBack()) return false;
+        const now = Date.now();
+        if (now - lastBackPress.current < 2000) {
+          return false;
+        }
+        lastBackPress.current = now;
+        ToastAndroid.show('Tekan sekali lagi untuk keluar', ToastAndroid.SHORT);
+        return true;
+      });
+      return () => sub.remove();
+    }, []),
+  );
+
   return (
     <Tabs
-      backBehavior="initialRoute"
+      backBehavior="history"
       tabBar={renderFloatingDock}
       screenOptions={{
         headerShown: false,
