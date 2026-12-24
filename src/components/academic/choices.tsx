@@ -1,4 +1,4 @@
-import { BottomSheet, Host, RNHostView } from '@expo/ui';
+import { BottomSheet, RNHostView } from '@expo/ui';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
@@ -140,49 +140,42 @@ export function Select({
           {error}
         </Copy>
       )}
-      <Host matchContents>
-        <BottomSheet isPresented={open} onDismiss={() => setOpen(false)}>
-          <RNHostView matchContents>
-            <View
-              style={{
-                backgroundColor: palette.surface,
-                paddingHorizontal: 20,
-                paddingTop: 12,
-                paddingBottom: 28,
-                gap: 16,
-                borderTopLeftRadius: radii.xl,
-                borderTopRightRadius: radii.xl,
-              }}
+      <BottomSheet
+        isPresented={open}
+        onDismiss={() => setOpen(false)}
+        containerColor={palette.surface}
+        contentPadding={0}
+        showDragIndicator
+      >
+        <RNHostView matchContents={{ vertical: true }} style={{ width: '100%' }}>
+          <View
+            style={{
+              width: '100%',
+              backgroundColor: palette.surface,
+              paddingHorizontal: 20,
+              paddingTop: 4,
+              paddingBottom: 28,
+              gap: 16,
+            }}
+          >
+            <Copy kind="heading">{label}</Copy>
+            <ScrollView
+              style={{ maxHeight: 380 }}
+              keyboardShouldPersistTaps="handled"
+              nestedScrollEnabled
             >
-              <View style={{ alignItems: 'center' }}>
-                <View
-                  style={{
-                    width: 40,
-                    height: 4,
-                    borderRadius: radii.pill,
-                    backgroundColor: palette.divider,
-                  }}
-                />
-              </View>
-              <Copy kind="heading">{label}</Copy>
-              <ScrollView
-                style={{ maxHeight: 380 }}
-                keyboardShouldPersistTaps="handled"
-                nestedScrollEnabled
-              >
-                <Choices
-                  options={options}
-                  value={value}
-                  onChange={(next) => {
-                    onChange(next);
-                    setOpen(false);
-                  }}
-                />
-              </ScrollView>
-            </View>
-          </RNHostView>
-        </BottomSheet>
-      </Host>
+              <Choices
+                options={options}
+                value={value}
+                onChange={(next) => {
+                  onChange(next);
+                  setOpen(false);
+                }}
+              />
+            </ScrollView>
+          </View>
+        </RNHostView>
+      </BottomSheet>
     </View>
   );
 }

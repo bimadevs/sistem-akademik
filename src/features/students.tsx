@@ -1,4 +1,4 @@
-import { BottomSheet, Host, RNHostView } from '@expo/ui';
+import { BottomSheet, RNHostView } from '@expo/ui';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -679,32 +679,27 @@ export function Faculties() {
         </Animated.View>
       )}
 
-      <Host matchContents>
-        <BottomSheet isPresented={!!managing} onDismiss={closeManage}>
-          <RNHostView matchContents>
-            <View
-              style={{
-                backgroundColor: palette.surface,
-                paddingHorizontal: 20,
-                paddingTop: 12,
-                paddingBottom: 28,
-                gap: 16,
-                borderTopLeftRadius: radii.xl,
-                borderTopRightRadius: radii.xl,
-              }}
-            >
-              <View style={{ alignItems: 'center' }}>
-                <View
-                  style={{
-                    width: 40,
-                    height: 4,
-                    borderRadius: radii.pill,
-                    backgroundColor: palette.divider,
-                  }}
-                />
-              </View>
-
-              {managing && sheetStep === 'menu' && (
+      <BottomSheet
+        isPresented={!!managing}
+        onDismiss={closeManage}
+        containerColor={palette.surface}
+        contentPadding={0}
+        showDragIndicator
+        shouldDismissOnBackPress={!sheetBusy}
+        shouldDismissOnClickOutside={!sheetBusy}
+      >
+        <RNHostView matchContents={{ vertical: true }} style={{ width: '100%' }}>
+          <View
+            style={{
+              width: '100%',
+              backgroundColor: palette.surface,
+              paddingHorizontal: 20,
+              paddingTop: 4,
+              paddingBottom: 28,
+              gap: 16,
+            }}
+          >
+            {managing && sheetStep === 'menu' && (
                 <View style={{ gap: 14 }}>
                   <View style={{ gap: 3 }}>
                     <Copy kind="heading">{managing.name}</Copy>
@@ -809,7 +804,7 @@ export function Faculties() {
                   {updateFaculty.isError && !editNameError && (
                     <Message text={describe(updateFaculty.error)} error />
                   )}
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
                     <Button
                       label="Simpan perubahan"
                       icon="save"
@@ -818,7 +813,7 @@ export function Faculties() {
                       onPress={() =>
                         updateFaculty.mutate({ id: managing.id, facultyName: editName.trim() })
                       }
-                      style={{ flex: 1, minWidth: 160 }}
+                      style={{ flex: 1 }}
                     />
                     <Button
                       label="Batal"
@@ -882,7 +877,7 @@ export function Faculties() {
                       {removeFaculty.isError && (
                         <Message text={describe(removeFaculty.error)} error />
                       )}
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                      <View style={{ flexDirection: 'row', gap: 10 }}>
                         <Button
                           label="Pindahkan & hapus"
                           icon="delete-outline"
@@ -895,7 +890,7 @@ export function Faculties() {
                               reassignToFacultyId: reassignTo,
                             })
                           }
-                          style={{ flex: 1, minWidth: 160 }}
+                          style={{ flex: 1 }}
                         />
                         <Button
                           label="Batal"
@@ -913,14 +908,14 @@ export function Faculties() {
                       {removeFaculty.isError && (
                         <Message text={describe(removeFaculty.error)} error />
                       )}
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                      <View style={{ flexDirection: 'row', gap: 10 }}>
                         <Button
                           label="Hapus fakultas"
                           icon="delete-outline"
                           variant="danger"
                           busy={removeFaculty.isPending}
                           onPress={() => removeFaculty.mutate({ id: managing.id })}
-                          style={{ flex: 1, minWidth: 160 }}
+                          style={{ flex: 1 }}
                         />
                         <Button
                           label="Batal"
@@ -933,10 +928,9 @@ export function Faculties() {
                   )}
                 </View>
               )}
-            </View>
-          </RNHostView>
-        </BottomSheet>
-      </Host>
+          </View>
+        </RNHostView>
+      </BottomSheet>
     </Screen>
   );
 }
