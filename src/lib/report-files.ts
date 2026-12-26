@@ -19,7 +19,9 @@ export function cleanReportFiles() {
 }
 
 export async function renderReport(report: Report) {
-  const asset = Asset.fromModule(require('@/assets/images/ubd-emblem.png'));
+  const emblem = Asset.fromModule(require('@/assets/images/ubd-emblem.png'));
+  // Android release builds can mark a drawable name as downloaded before it has a cache file.
+  const asset = Platform.OS === 'android' && !emblem.uri.includes(':') ? new Asset(emblem) : emblem;
   await asset.downloadAsync();
   if (!asset.localUri) throw new Error('Logo UBD belum tersedia.');
   const logo = await new File(asset.localUri).base64();

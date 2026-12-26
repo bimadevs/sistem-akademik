@@ -40,6 +40,8 @@ Use at most three Context7 commands per question. Keep credentials and student d
 
 **Expo tooling.** Follow the selected skill's Expo CLI guidance. Install mobile dependencies through `expo install` so Expo resolves SDK-compatible versions. When `bun.lock` is present, use `bunx` for Expo and EAS commands. Use a development build when a required native module is unavailable in Expo Go. Use EAS CLI for cloud builds, submission, and OTA updates when the task calls for them.
 
+**Build limits on this laptop.** Do not build the app on this laptop. Use GitHub Actions for Android APK builds and release verification, including Gradle assembly and release bundling. Run lightweight checks such as lint, typechecking, and tests that do not build the app locally. Expo Go is available for manual device checks.
+
 ## Implementation boundaries
 
 - **Android.** Use Expo Router for navigation. Place screens and layouts under `src/app/` and shared application logic outside it. In a Continuous Native Generation project, manage native settings through app config and config plugins.
