@@ -36,7 +36,7 @@ const photoSizeQuery = z.strictObject({
 
 const changePasswordFields = z.strictObject({
   currentPassword: z.string().min(1, 'Masukkan kata sandi saat ini.').max(128),
-  newPassword: z.string().min(12, 'Kata sandi baru minimal 12 karakter.').max(128),
+  newPassword: z.string().min(6, 'Kata sandi baru minimal 6 karakter.').max(128),
 });
 
 async function loadProfile(queryable: Pool | PoolClient, staffId: string) {

@@ -22,7 +22,7 @@ const loginFields = z.strictObject({
 });
 const registerFields = z.strictObject({
   username,
-  password: z.string().min(12, 'Kata sandi minimal 12 karakter.').max(128),
+  password: z.string().min(6, 'Kata sandi minimal 6 karakter.').max(128),
   invitationCode: z.string().trim().min(1).max(128),
 });
 

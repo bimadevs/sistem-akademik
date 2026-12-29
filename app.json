@@ -10,7 +10,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
-      "versionCode": 104,
+      "versionCode": 105,
       "adaptiveIcon": {
         "backgroundColor": "#F1F3F7",
         "foregroundImage": "./assets/images/ubd-adaptive.png"

@@ -332,9 +332,37 @@ test('QA-23 — profil petugas, foto, ubah kata sandi, dan pencabutan sesi peran
   const initialPassword = 'Sandi Awal Profil 123';
   const nextPassword = 'Sandi Baru Profil 456';
   const inviteCode = await issueInvitation(owner);
+  const shortRegister = await call('POST', '/auth/register', {
+    username: profileUser, password: '12345', invitationCode: inviteCode,
+  });
+  assert.equal(shortRegister.statusCode, 400);
+  assert.ok(shortRegister.json().fieldErrors.password?.length);
+
   assert.equal((await call('POST', '/auth/register', {
     username: profileUser, password: initialPassword, invitationCode: inviteCode,
   })).statusCode, 201);
+
+  const shortUser = 'petugas.enam';
+  const shortInvite = await issueInvitation(owner);
+  assert.equal((await call('POST', '/auth/register', {
+    username: shortUser, password: '123456', invitationCode: shortInvite,
+  })).statusCode, 201);
+  const shortLogin = await call('POST', '/auth/login', {
+    username: shortUser, password: '123456',
+  });
+  assert.equal(shortLogin.statusCode, 200);
+  const shortToken = shortLogin.json().token as string;
+  const shortNewPassword = await call('POST', '/profile/password', {
+    currentPassword: '123456', newPassword: '12345',
+  }, shortToken);
+  assert.equal(shortNewPassword.statusCode, 400);
+  assert.ok(shortNewPassword.json().fieldErrors.newPassword?.length);
+  assert.equal((await call('POST', '/profile/password', {
+    currentPassword: '123456', newPassword: 'abc123',
+  }, shortToken)).statusCode, 204);
+  assert.equal((await call('POST', '/auth/login', {
+    username: shortUser, password: 'abc123',
+  })).statusCode, 200);
 
   const sessionA = (await call('POST', '/auth/login', {
     username: profileUser, password: initialPassword,

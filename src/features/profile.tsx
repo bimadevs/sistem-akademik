@@ -153,8 +153,8 @@ export function ProfileScreen() {
     if (!currentPassword) {
       nextFields.currentPassword = ['Masukkan kata sandi saat ini.'];
     }
-    if (newPassword.length < 12) {
-      nextFields.newPassword = ['Kata sandi baru minimal 12 karakter.'];
+    if (newPassword.length < 6) {
+      nextFields.newPassword = ['Kata sandi baru minimal 6 karakter.'];
     } else if (newPassword === currentPassword) {
       nextFields.newPassword = ['Gunakan kata sandi baru yang berbeda dari saat ini.'];
     }
@@ -365,7 +365,7 @@ export function ProfileScreen() {
               <View style={{ gap: 2 }}>
                 <Copy kind="heading">Keamanan & kata sandi</Copy>
                 <Copy kind="caption" tone="secondary">
-                  Minimal 12 karakter. Sesi pada perangkat lain akan keluar otomatis.
+                  Minimal 6 karakter. Sesi pada perangkat lain akan keluar otomatis.
                 </Copy>
               </View>
 

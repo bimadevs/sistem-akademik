@@ -98,7 +98,7 @@ export function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
             icon="lock-outline"
             autoCapitalize="none"
             autoComplete={register ? 'new-password' : 'current-password'}
-            placeholder="Masukkan kata sandi"
+            placeholder={register ? 'Minimal 6 karakter' : 'Masukkan kata sandi'}
             secure
             value={password}
             onChangeText={setPassword}

@@ -202,7 +202,7 @@ Sudut mengikuti skala ketat: `6px` (`xs`), `10px` (`sm`), `14px` (`md`, field & 
 - **Floating Dock & Rail**: Dock kapsul frosted melayang (`GlassView` di iOS yang mendukung, translucent `rgba(245,245,247,0.92)` / `rgba(29,29,31,0.92)` di Android/web) dengan 3 tab (`Beranda`, `Mahasiswa`, `Laporan`), tersembunyi otomatis saat keyboard aktif.
 - **Surface Card & Obsidian Gallery Panel**: Kartu utilitas putih datar (`1px divider`, padding `18px`, radius `20px`). Hero Obsidian (`#1D1D1F`, radius `26px`) merender `assets/images/academic-banner.gif` (24 frame, `loop=1`) atau `academic-banner-still.png` saat pengurangan gerakan aktif.
 - **3D Flip Student ID Card**: Kartu Obsidian dua sisi (`rotateY` 0–180° / 180–360°, `perspective: 1100`, `backfaceVisibility: 'hidden'`, crossfade opacity pada 90°) dengan strip bar deterministik dari digit NIM di sisi belakang.
-- **PDF A4 Editorial**: Kertas A4 potret margin `15 mm`, logo UBD `18 mm`, garis kop `0.7 mm solid #0066CC`, ringkasan `#F5F5F7` membulat `3 mm`, tabel `th` `#1D1D1F` di atas `#F5F5F7` dengan garis bawah `#1D1D1F`, dan siluet profil `#E8E8ED` / `#6E6E73`.
+- **PDF A4 Editorial**: Kertas A4 potret margin `14 mm × 15 mm`, masthead dua kolom dengan logo UBD `16 mm`, garis aksen `0.7 mm solid #0066CC`, strip ringkasan 4 kartu KPI (`#F5F5F7`, batas `#E5E5EA`), tabel berbingkai dengan kepala Obsidian `#1D1D1F`, zebra `#FAFAFC`, pil jenis kelamin (`#E8F2FC` / `#F5F5F7`), foto bulat `10.5 mm` atau siluet `#E8E8ED` / `#86868B`, serta footer dua kolom.
 
 ## Do's and Don'ts
 

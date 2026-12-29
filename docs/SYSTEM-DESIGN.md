@@ -28,9 +28,9 @@ Android menormalkan kolom teks sebelum mengirim nilai sesuai kontrak. Backend me
 | Fakultas | ID harus merujuk pada fakultas yang ada. Field ini wajib pada pembuatan mahasiswa. |
 | Nama fakultas | Pangkas spasi tepi. Terima 1–120 karakter dan tolak karakter kontrol. Gunakan batasan unik nama PostgreSQL untuk menolak nama yang sama, termasuk permintaan bersamaan. |
 | Nama pengguna | Pangkas spasi tepi, ubah ke huruf kecil, dan terima 3–32 karakter `a–z`, `0–9`, `.`, `_`, atau `-`. |
-| Kata sandi pendaftaran | Terima 12–128 karakter. Pertahankan spasi. Gunakan transport aman di production. |
+| Kata sandi pendaftaran | Terima 6–128 karakter. Pertahankan spasi. Gunakan transport aman di production. |
 | Nama tampilan petugas | Pangkas spasi tepi, pertahankan spasi internal dan Unicode, terima 1–120 karakter. Nama pengguna login tidak diubah melalui endpoint profil. |
-| Kata sandi baru (profil) | Wajib menyertakan kata sandi saat ini, panjang 12–128 karakter, dan berbeda dari kata sandi saat ini. Kata sandi saat ini yang salah mengembalikan `400 INVALID_CURRENT_PASSWORD` (bukan `401`). |
+| Kata sandi baru (profil) | Wajib menyertakan kata sandi saat ini, panjang 6–128 karakter, dan berbeda dari kata sandi saat ini. Kata sandi saat ini yang salah mengembalikan `400 INVALID_CURRENT_PASSWORD` (bukan `401`). |
 | Kode undangan | Pangkas spasi tepi. Bandingkan representasi digest dan tolak kode invalid, kedaluwarsa, atau terpakai dengan pesan yang sama. |
 
 ## Siklus akun dan sesi
