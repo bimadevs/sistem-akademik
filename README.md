@@ -40,18 +40,10 @@ Dibangun dengan Expo SDK 58 & React Native 0.88 bergaya desain terinspirasi Appl
   &nbsp;&middot;&nbsp;
   <a href="docs/spesifikasi-sistem.md">Spesifikasi</a>
   &nbsp;&middot;&nbsp;
-  <a href="docs/openapi.yaml">OpenAPI 3.1</a>
-  &nbsp;&middot;&nbsp;
   <a href="docs/OPERATIONS.md">Operasional</a>
 </p>
 
 <br />
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/images/academic-banner.gif" />
-  <source media="(prefers-color-scheme: light)" srcset="assets/images/academic-banner-light.gif" />
-  <img src="assets/images/academic-banner-light.gif" alt="Pratinjau Banner Akademik UBD" width="680" />
-</picture>
 
 </div>
 
