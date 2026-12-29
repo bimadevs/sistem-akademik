@@ -987,105 +987,102 @@ PenyajiLaporan ..> SnapshotLaporan : menyajikan
 
 ```mermaid
 classDiagram
-  namespace Pendataan {
-    class Fakultas {
-      <<entity>>
-      -id: UUID
-      -nama: String
-      +ubahNama(nama: String) void
-    }
-    class Mahasiswa {
-      <<entity>>
-      -id: UUID
-      -nim: String
-      -nama: String
-      -jenisKelamin: JenisKelamin
-      -dicatatPada: Instant
-      -diubahPada: Instant
-      -revisi: Integer
-      +koreksi(data: DataMahasiswa, revisiHarapan: Integer) void
-      +pindahkanKe(tujuan: Fakultas) void
-    }
-    class FotoMahasiswa {
-      <<entity>>
-      -mahasiswaId: UUID
-      +ganti(jpeg: Bytes, revisiMahasiswa: Integer) void
-    }
-    class Foto {
-      <<abstract>>
-      -revisi: Integer
-      -jpeg: Bytes
-      -miniatur: Bytes
-      +baca(varian: VarianFoto) Bytes
-      #ukuranSah(jpeg: Bytes, miniatur: Bytes) Boolean
-    }
+  %% Paket: Pendataan
+  class Fakultas {
+    <<entity>>
+    -id: UUID
+    -nama: String
+    +ubahNama(nama: String) void
+  }
+  class Mahasiswa {
+    <<entity>>
+    -id: UUID
+    -nim: String
+    -nama: String
+    -jenisKelamin: JenisKelamin
+    -dicatatPada: Instant
+    -diubahPada: Instant
+    -revisi: Integer
+    +koreksi(data: DataMahasiswa, revisiHarapan: Integer) void
+    +pindahkanKe(tujuan: Fakultas) void
+  }
+  class FotoMahasiswa {
+    <<entity>>
+    -mahasiswaId: UUID
+    +ganti(jpeg: Bytes, revisiMahasiswa: Integer) void
+  }
+  class Foto {
+    <<abstract>>
+    -revisi: Integer
+    -jpeg: Bytes
+    -miniatur: Bytes
+    +baca(varian: VarianFoto) Bytes
+    #ukuranSah(jpeg: Bytes, miniatur: Bytes) Boolean
   }
 
-  namespace Akses {
-    class AkunPetugas {
-      <<entity>>
-      -id: UUID
-      -namaPengguna: String
-      -namaTampilan: String (0..1)
-      -hashKataSandi: String
-      -dibuatPada: Instant
-      -diubahPada: Instant
-      +ubahNamaTampilan(nama: String) void
-      +ubahHashKataSandi(hash: String) void
-    }
-    class FotoPetugas {
-      <<entity>>
-      -petugasId: UUID
-      +ganti(jpeg: Bytes) void
-    }
-    class UndanganPetugas {
-      <<entity>>
-      -id: UUID
-      -digestKode: Bytes
-      -dibuatPada: Instant
-      -kedaluwarsaPada: Instant
-      -terpakaiPada: Instant (0..1)
-      +berlakuPada(waktu: Instant) Boolean
-      +tandaiTerpakai(akun: AkunPetugas) void
-    }
-    class SesiPetugas {
-      <<entity>>
-      -id: UUID
-      -digestToken: Bytes
-      -dibuatPada: Instant
-      -kedaluwarsaPada: Instant
-      -dicabutPada: Instant (0..1)
-      +aktifPada(waktu: Instant) Boolean
-      +cabut(waktu: Instant) void
-    }
+  %% Paket: Akses
+  class AkunPetugas {
+    <<entity>>
+    -id: UUID
+    -namaPengguna: String
+    -namaTampilan: String (0..1)
+    -hashKataSandi: String
+    -dibuatPada: Instant
+    -diubahPada: Instant
+    +ubahNamaTampilan(nama: String) void
+    +ubahHashKataSandi(hash: String) void
+  }
+  class FotoPetugas {
+    <<entity>>
+    -petugasId: UUID
+    +ganti(jpeg: Bytes) void
+  }
+  class UndanganPetugas {
+    <<entity>>
+    -id: UUID
+    -digestKode: Bytes
+    -dibuatPada: Instant
+    -kedaluwarsaPada: Instant
+    -terpakaiPada: Instant (0..1)
+    +berlakuPada(waktu: Instant) Boolean
+    +tandaiTerpakai(akun: AkunPetugas) void
+  }
+  class SesiPetugas {
+    <<entity>>
+    -id: UUID
+    -digestToken: Bytes
+    -dibuatPada: Instant
+    -kedaluwarsaPada: Instant
+    -dicabutPada: Instant (0..1)
+    +aktifPada(waktu: Instant) Boolean
+    +cabut(waktu: Instant) void
   }
 
-  namespace Pelaporan {
-    class SnapshotLaporan {
-      <<value object>>
-      -dibuatPada: Instant
-      -cakupan: ReferensiFakultas (0..1)
-      -total: Integer
-      +berisiData() Boolean
-    }
-    class BarisLaporan {
-      <<value object>>
-      -nim: String
-      -nama: String
-      -jenisKelamin: JenisKelamin
-      -fakultas: ReferensiFakultas
-      -miniatur: Bytes (0..1)
-      +memilikiFoto() Boolean
-    }
-    class PenyajiLaporan {
-      <<control>>
-      -snapshotAktif: SnapshotLaporan (0..1)
-      -uriPdf: URI (0..1)
-      +tampilkanPratinjau(snapshot: SnapshotLaporan) void
-      +buatPdf() URI
-      +cetakPdf(uri: URI) void
-      +bagikanPdf(uri: URI) void
-    }
+  %% Paket: Pelaporan
+  class SnapshotLaporan {
+    <<value object>>
+    -dibuatPada: Instant
+    -cakupan: ReferensiFakultas (0..1)
+    -total: Integer
+    +berisiData() Boolean
+  }
+  class BarisLaporan {
+    <<value object>>
+    -nim: String
+    -nama: String
+    -jenisKelamin: JenisKelamin
+    -fakultas: ReferensiFakultas
+    -miniatur: Bytes (0..1)
+    +memilikiFoto() Boolean
+  }
+  class PenyajiLaporan {
+    <<control>>
+    -snapshotAktif: SnapshotLaporan (0..1)
+    -uriPdf: URI (0..1)
+    +tampilkanPratinjau(snapshot: SnapshotLaporan) void
+    +buatPdf() URI
+    +cetakPdf(uri: URI) void
+    +bagikanPdf(uri: URI) void
   }
 
   Fakultas "1" -- "0..*" Mahasiswa : menaungi
