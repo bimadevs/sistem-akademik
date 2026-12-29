@@ -1,0 +1,63 @@
+@startuml
+title AD-04 — Pratinjau, pembuatan, dan distribusi PDF
+skinparam defaultFontName DejaVu Sans
+|Petugas|
+start
+:Pilih semua fakultas atau satu fakultas;
+|Android|
+:Kirim permintaan snapshot untuk cakupan aktif;
+|API|
+:Periksa sesi dan parameter;
+if (Permintaan lolos?) then ([sah])
+  |PostgreSQL|
+  :Baca metadata, baris dan foto kecil
+dalam satu pembacaan;
+  |API|
+  :Kembalikan snapshot atau 404 untuk fakultas hilang;
+else ([ditolak])
+  :Kembalikan kesalahan;
+endif
+|Android|
+if (Snapshot diterima?) then ([berhasil])
+  :Tampilkan pratinjau dan total;
+else ([gagal])
+  :Tampilkan tindakan pemulihan sesuai kesalahan;
+  stop
+endif
+if (Ada baris?) then ([total > 0])
+  |Petugas|
+  :Minta pembuatan PDF;
+  |Android|
+  :Render PDF A4 dari snapshot yang tampil;
+  if (PDF siap?) then ([berhasil])
+    :Aktifkan Cetak dan Bagikan;
+  else ([gagal])
+    :Pertahankan snapshot dan tawarkan coba lagi;
+    stop
+  endif
+else ([total = 0])
+  :Tampilkan keadaan kosong;
+  stop
+endif
+|Petugas|
+if (Pilihan distribusi?) then ([cetak])
+  |Android|
+  :Serahkan PDF ke dialog cetak;
+  |Layanan Android|
+  :Tampilkan tujuan cetak yang tersedia;
+elseif (Pilihan distribusi?) then ([bagikan])
+  |Android|
+  :Periksa kemampuan berbagi;
+  if (Layanan tersedia?) then ([ya])
+    |Layanan Android|
+    :Tampilkan pemilih tujuan berbagi;
+  else ([tidak])
+    |Android|
+    :Tampilkan pesan berbagi tidak tersedia;
+  endif
+else ([tanpa distribusi])
+  |Android|
+  :Pertahankan pratinjau;
+endif
+stop
+@enduml

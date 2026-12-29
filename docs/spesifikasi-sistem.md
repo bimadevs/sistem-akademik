@@ -8,6 +8,7 @@ Aplikasi internal ini mendukung tugas kuliah dengan satu alur lengkap dari penda
 
 | Dokumen | Keputusan yang dicatat |
 | --- | --- |
+| [Analisis dan perancangan sistem](perancangan/README.md) | Analisis bisnis dan kebutuhan, model OOAD/UML, ERD, rancangan teknis, dan keterlacakan untuk tugas kuliah. |
 | [Context dan glosarium](../CONTEXT.md) | Istilah akademik, pelaku, dan arti konsep dalam aplikasi. |
 | [PRD](PRD.md) | Tujuan, akses pengguna, ruang lingkup, ID kebutuhan, dan skenario demo. |
 | [Architecture](ARCHITECTURE.md) | Diagram sistem, pemisahan tanggung jawab, pilihan teknologi, dan batas kepercayaan. |

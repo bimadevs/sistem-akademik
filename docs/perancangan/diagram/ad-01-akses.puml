@@ -1,0 +1,51 @@
+@startuml
+title AD-01 — Penerbitan undangan, pendaftaran, dan login
+skinparam defaultFontName DejaVu Sans
+|Pengelola teknis|
+start
+:Jalankan penerbitan undangan;
+|PostgreSQL|
+:Simpan digest dan batas berlaku;
+|Pengelola teknis|
+:Serahkan kode ke calon petugas;
+|Calon petugas|
+:Isi nama pengguna, kata sandi,
+dan kode undangan;
+|Android|
+:Kirim permintaan pendaftaran;
+|API|
+:Validasi format dan batas percobaan;
+if (Permintaan dapat diproses?) then ([valid dan dalam batas])
+  |PostgreSQL|
+  :Kunci undangan, periksa masa berlaku dan status pakai;
+  if (Undangan dan username memenuhi syarat?) then ([layak dan username tersedia])
+    :Buat akun dan tandai undangan terpakai;
+    :Commit transaksi pendaftaran;
+  else ([undangan tidak layak atau username diambil])
+    :Batalkan transaksi;
+    |Android|
+    :Tampilkan alasan dan arahkan koreksi;
+    stop
+  endif
+else ([input salah atau batas terlampaui])
+  |Android|
+  :Tampilkan kesalahan pendaftaran;
+  stop
+endif
+|Android|
+:Tampilkan layar Masuk;
+|Petugas|
+:Masukkan kredensial;
+|API|
+:Periksa batas percobaan dan kredensial;
+if (Login diterima?) then ([valid dan dalam batas])
+  |PostgreSQL|
+  :Simpan sesi dengan masa berlaku 12 jam;
+  |Android|
+  :Simpan token dan tampilkan Beranda;
+else ([ditolak])
+  |Android|
+  :Tampilkan pesan gagal atau waktu tunggu;
+endif
+stop
+@enduml

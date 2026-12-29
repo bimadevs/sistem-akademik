@@ -32,6 +32,12 @@ Dibangun dengan Expo SDK 58 & React Native 0.88 bergaya desain terinspirasi Appl
 </p>
 
 <p>
+  <a href="#pemodelan-uml--perancangan-sistem">Diagram UML</a>
+  &nbsp;&middot;&nbsp;
+  <a href="docs/perancangan/README.md">Dokumen APSI</a>
+  &nbsp;&middot;&nbsp;
+  <a href="docs/perancangan/Perancangan-Sistem-Akademik-UBD.pdf">PDF Perancangan</a>
+  &nbsp;&middot;&nbsp;
   <a href="#pratinjau-aplikasi">Pratinjau</a>
   &nbsp;&middot;&nbsp;
   <a href="https://github.com/bimadevs/sistem-akademik/releases/latest">Unduh APK Terbaru</a>
@@ -91,6 +97,99 @@ Tangkapan layar asli dari aplikasi Android **Akademik UBD** yang menampilkan tem
   </tr>
 </table>
 </div>
+
+## Pemodelan UML & Perancangan Sistem
+
+Proyek ini disusun untuk tugas mata kuliah **Analisis dan Perancangan Sistem Informasi (APSI)** di Universitas Buddhi Dharma. Seluruh model OOAD & UML dirancang konsisten terhadap implementasi `v0.3.1`—mulai dari analisis bisnis, kerangka IPO, kebutuhan fungsional/non-fungsional, *noun analysis*, desain basis data PostgreSQL, hingga antarmuka Android.
+
+- **[Dokumen Lengkap APSI (IPO, FR/NFR, Tabel Use Case, Class, ERD, DDL, Arsitektur & GUI)](docs/perancangan/README.md)** — dilengkapi kode **PlantUML** & **Mermaid.js** inline.
+- **[Dokumen Perancangan Siap Cetak (PDF)](docs/perancangan/Perancangan-Sistem-Akademik-UBD.pdf)** — rangkuman siap presentasi/pengumpulan.
+
+### Use Case Diagram
+
+![Use Case Diagram Akademik UBD](docs/perancangan/diagram/use-case.svg)
+
+[Tabel Dokumentasi UC-01 s.d. UC-20](docs/perancangan/README.md#dokumentasi-setiap-use-case) &middot; [Sumber PlantUML](docs/perancangan/diagram/use-case.puml)
+
+### Class Diagram
+
+![Class Diagram Akademik UBD](docs/perancangan/diagram/class.svg)
+
+[Analisis Kata Benda & Relasi Kelas](docs/perancangan/README.md#23-analisis-kata-benda-dan-class-diagram) &middot; [Sumber PlantUML](docs/perancangan/diagram/class.puml)
+
+### Entity Relationship Diagram (ERD)
+
+![ERD PostgreSQL Akademik UBD](docs/perancangan/diagram/erd.svg)
+
+[Struktur Tabel & Indeks PostgreSQL](docs/perancangan/README.md#31-desain-basis-data) &middot; [Sumber PlantUML](docs/perancangan/diagram/erd.puml)
+
+### Activity Diagram (Swimlane — 5 Alur Utama)
+
+<details open>
+<summary><strong>AD-03 — Hapus Fakultas &amp; Pemindahan Mahasiswa</strong> (transaksi atomik &amp; <em>fork/join</em> invalidasi cache)</summary>
+
+<br />
+
+![Activity Diagram AD-03 Hapus Fakultas dan Pindahkan Mahasiswa](docs/perancangan/diagram/ad-03-fakultas.svg)
+
+[Sumber PlantUML](docs/perancangan/diagram/ad-03-fakultas.puml) &middot; [Penjelasan AD-03](docs/perancangan/README.md#ad-03--hapus-fakultas-dan-pindahkan-mahasiswa-uc-12-uc-13)
+
+</details>
+
+<details>
+<summary><strong>AD-01 — Penerbitan Undangan, Pendaftaran &amp; Login</strong> (UC-02–04)</summary>
+
+<br />
+
+![Activity Diagram AD-01 Akses](docs/perancangan/diagram/ad-01-akses.svg)
+
+[Sumber PlantUML](docs/perancangan/diagram/ad-01-akses.puml)
+
+</details>
+
+<details>
+<summary><strong>AD-02 — Tambah &amp; Koreksi Data Mahasiswa</strong> (UC-10, UC-11, UC-20)</summary>
+
+<br />
+
+![Activity Diagram AD-02 Pendataan](docs/perancangan/diagram/ad-02-pendataan.svg)
+
+[Sumber PlantUML](docs/perancangan/diagram/ad-02-pendataan.puml)
+
+</details>
+
+<details>
+<summary><strong>AD-04 — Pratinjau, Pembuatan &amp; Distribusi PDF A4</strong> (UC-17–19)</summary>
+
+<br />
+
+![Activity Diagram AD-04 Laporan](docs/perancangan/diagram/ad-04-laporan.svg)
+
+[Sumber PlantUML](docs/perancangan/diagram/ad-04-laporan.puml)
+
+</details>
+
+<details>
+<summary><strong>AD-05 — Ubah Kata Sandi &amp; Cabut Sesi Lain</strong> (UC-07)</summary>
+
+<br />
+
+![Activity Diagram AD-05 Profil](docs/perancangan/diagram/ad-05-profil.svg)
+
+[Sumber PlantUML](docs/perancangan/diagram/ad-05-profil.puml)
+
+</details>
+
+<details>
+<summary><strong>Arsitektur Sistem (Client–Server PlantUML)</strong></summary>
+
+<br />
+
+![Arsitektur Client-Server Akademik UBD](docs/perancangan/diagram/arsitektur.svg)
+
+[Sumber PlantUML](docs/perancangan/diagram/arsitektur.puml) &middot; [Pemetaan Endpoint](docs/perancangan/README.md#32-arsitektur-sistem-dan-kontrak-antarlapisan)
+
+</details>
 
 ## Fitur Utama
 
@@ -219,8 +318,9 @@ Base path: `/api/v1` — kontrak skema lengkap tersedia di [docs/openapi.yaml](d
 | --- | --- | --- |
 | **Kesehatan** | `GET /health/ready` | Cek kesiapan API dan koneksi PostgreSQL (`204` / `503`) |
 | **Autentikasi** | `POST /auth/register`, `POST /auth/login`, `GET /auth/session`, `POST /auth/logout` | Pendaftaran undangan, login, pemeriksaan sesi aktif, dan logout |
+| **Profil** | `GET /profile`, `PATCH /profile`, `GET /profile/photo`, `POST /profile/password` | Profil petugas, unggah/hapus foto profil, dan ubah kata sandi (mencabut sesi lain) |
 | **Fakultas** | `GET /faculties`, `POST /faculties`, `PATCH /faculties/{id}`, `DELETE /faculties/{id}` | Daftar, tambah, ubah nama, dan hapus fakultas (mendukung pemindahan mahasiswa atomik) |
-| **Mahasiswa** | `GET /students`, `POST /students`, `GET /students/{id}`, `PATCH /students/{id}`, `GET/PUT/DELETE /students/{id}/photo` | Pencarian & paginasi, tambah/koreksi dengan `revision`, dan pengelolaan foto |
+| **Mahasiswa** | `GET /students`, `POST /students`, `GET /students/{id}`, `PATCH /students/{id}`, `GET /students/{id}/photo` | Pencarian & paginasi, tambah/koreksi dengan `revision` (foto dikirim via `photoBase64` pada `POST`/`PATCH`), dan baca foto |
 | **Statistik & Laporan** | `GET /students/statistics`, `GET /reports/students` | Agregasi KPI serta snapshot dataset tunggal untuk pratinjau dan PDF A4 |
 
 </details>
@@ -240,6 +340,8 @@ Uji integrasi dijalankan terhadap database terpisah berakhiran `_test` dan akan 
 
 | Dokumen | Cakupan |
 | --- | --- |
+| [Analisis & Perancangan Sistem (APSI / UML)](docs/perancangan/README.md) | Pemetaan IPO, FR/NFR, Use Case + tabel, Activity, Class, ERD, DDL, Arsitektur & GUI |
+| [Dokumen Perancangan (PDF)](docs/perancangan/Perancangan-Sistem-Akademik-UBD.pdf) | Versi PDF siap cetak/presentasi dari dokumen APSI & seluruh diagram UML |
 | [Spesifikasi Sistem](docs/spesifikasi-sistem.md) | Indeks paket spesifikasi dan keputusan desain |
 | [Context & Glosarium](CONTEXT.md) | Istilah akademik, peran petugas, dan bahasa domain |
 | [Product Summary](PRODUCT.md) | Ringkasan tujuan, batasan, komitmen merek, dan aksesibilitas |

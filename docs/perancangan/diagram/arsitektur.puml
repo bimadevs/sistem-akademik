@@ -1,0 +1,25 @@
+@startuml
+title Arsitektur client–server Akademik UBD
+left to right direction
+skinparam defaultFontName DejaVu Sans
+skinparam componentStyle rectangle
+actor Petugas
+actor "Pengelola teknis" as Ops
+rectangle Android {
+  component "Aplikasi\nExpo Router + React Native" as App
+  component "SecureStore dan cache" as Local
+  component "Galeri, cetak, berbagi" as OS
+}
+rectangle "Lingkungan server" {
+  component "REST API\nFastify + TypeScript" as API
+  component "CLI operasional" as CLI
+  database "PostgreSQL" as DB
+}
+Petugas --> App
+Ops --> CLI
+App --> API : JSON / HTTPS produksi
+App --> Local : token, preferensi, PDF
+App --> OS : pilih gambar, distribusi PDF
+API --> DB : query dan transaksi
+CLI --> DB : migrasi, undangan, seed demo
+@enduml

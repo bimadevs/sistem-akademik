@@ -1,0 +1,50 @@
+@startuml
+title AD-03 — Hapus fakultas dan pindahkan mahasiswa
+skinparam defaultFontName DejaVu Sans
+|Petugas|
+start
+:Pilih fakultas sumber untuk dihapus;
+if (Daftar menampilkan mahasiswa di fakultas?) then ([ada mahasiswa])
+  :Pilih fakultas tujuan yang berbeda;
+else ([kosong])
+endif
+:Konfirmasi penghapusan;
+|Android|
+:Kirim permintaan penghapusan;
+|API|
+:Periksa sesi dan parameter sumber serta tujuan;
+if (Permintaan valid?) then ([valid])
+  |PostgreSQL|
+  :Kunci fakultas dan hitung ulang mahasiswa;
+  if (Dapat dihapus?) then ([sumber ada; kosong atau tujuan sah])
+    if (Perlu pemindahan?) then ([masih berisi])
+      :Alihkan faculty_id dan tambah revisi mahasiswa;
+    else ([kosong])
+    endif
+    :Hapus sumber dan commit satu transaksi;
+  else ([sumber atau tujuan hilang; atau tujuan belum dipilih])
+    :Rollback;
+    |Android|
+    :Tampilkan hasil gagal atau minta tujuan;
+    stop
+  endif
+else ([tidak valid])
+  |Android|
+  :Tampilkan kesalahan atau arahkan ke Masuk;
+  stop
+endif
+|Android|
+fork
+  :Invalidasi cache fakultas;
+fork again
+  :Invalidasi cache statistik;
+fork again
+  :Invalidasi cache daftar mahasiswa;
+fork again
+  :Invalidasi cache detail mahasiswa;
+fork again
+  :Invalidasi cache laporan;
+end fork
+:Tutup panel pengelolaan;
+stop
+@enduml

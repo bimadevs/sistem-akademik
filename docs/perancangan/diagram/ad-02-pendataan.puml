@@ -1,0 +1,44 @@
+@startuml
+title AD-02 — Tambah dan koreksi data mahasiswa
+skinparam defaultFontName DejaVu Sans
+|Petugas|
+start
+if (Tujuan?) then ([koreksi])
+  |Android|
+  :Muat detail dengan revisi saat ini;
+else ([tambah])
+  |Android|
+  :Buka formulir kosong;
+endif
+|Petugas|
+:Isi identitas dan atur foto opsional;
+|Android|
+if (Draf dibatalkan?) then ([buang dikonfirmasi atau tanpa perubahan])
+  :Kembali ke layar sebelumnya;
+  stop
+else ([lanjut menyimpan])
+  :Kirim data, foto, dan revisi bila koreksi;
+endif
+|API|
+:Periksa sesi dan validasi data serta foto;
+if (Permintaan sah?) then ([ya])
+  |PostgreSQL|
+  :Coba simpan identitas dan perubahan foto
+secara atomik;
+  if (Penulisan memenuhi aturan?) then ([NIM unik, fakultas sah,
+revisi cocok bila koreksi])
+    :Commit dan kembalikan data terkini;
+    |Android|
+    :Perbarui cache dan buka detail;
+  else ([pelanggaran aturan atau rekaman hilang])
+    :Rollback;
+    |Android|
+    :Tampilkan konflik atau data tidak ditemukan,
+pertahankan draf untuk ditinjau;
+  endif
+else ([sesi atau masukan tidak valid])
+  |Android|
+  :Tampilkan kesalahan bidang atau arahkan ke Masuk;
+endif
+stop
+@enduml

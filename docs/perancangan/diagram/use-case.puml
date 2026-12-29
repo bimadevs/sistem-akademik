@@ -1,0 +1,67 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+actor "Pengelola teknis" as Ops
+actor "Calon petugas" as Calon
+actor Petugas
+actor "Layanan cetak Android" as Print
+actor "Layanan berbagi Android" as Share
+actor "Galeri Android" as Galeri
+rectangle "Akademik UBD" {
+  package "Operasional" {
+    usecase "UC-01\nSiapkan basis data" as UC01
+    usecase "UC-02\nTerbitkan undangan petugas" as UC02
+  }
+  package "Akses dan profil" {
+    usecase "UC-03\nDaftarkan akun petugas" as UC03
+    usecase "UC-04\nMulai sesi petugas" as UC04
+    usecase "UC-05\nAkhiri sesi petugas" as UC05
+    usecase "UC-06\nKelola profil petugas" as UC06
+    usecase "UC-07\nUbah kata sandi" as UC07
+    usecase "UC-08\nAtur tema tampilan" as UC08
+  }
+  package "Pendataan" {
+    usecase "UC-09\nTelusuri data mahasiswa" as UC09
+    usecase "UC-10\nCatat mahasiswa" as UC10
+    usecase "UC-11\nKoreksi data mahasiswa" as UC11
+    usecase "UC-12\nKelola fakultas" as UC12
+    usecase "UC-13\nPindahkan mahasiswa" as UC13
+    usecase "UC-14\nTampilkan kartu mahasiswa" as UC14
+    usecase "UC-15\nTinjau riwayat pendataan" as UC15
+    usecase "UC-16\nTinjau statistik mahasiswa" as UC16
+    usecase "UC-20\nPilih foto dari galeri" as UC20
+  }
+  package "Pelaporan" {
+    usecase "UC-17\nSiapkan laporan mahasiswa" as UC17
+    usecase "UC-18\nCetak laporan mahasiswa" as UC18
+    usecase "UC-19\nBagikan laporan mahasiswa" as UC19
+  }
+}
+Ops -- UC01
+Ops -- UC02
+Calon -- UC03
+Petugas -- UC04
+Petugas -- UC05
+Petugas -- UC06
+Petugas -- UC07
+Petugas -- UC08
+Petugas -- UC09
+Petugas -- UC10
+Petugas -- UC11
+Petugas -- UC12
+Petugas -- UC14
+Petugas -- UC15
+Petugas -- UC16
+Petugas -- UC17
+Petugas -- UC18
+Petugas -- UC19
+UC18 -- Print
+UC19 -- Share
+UC20 -- Galeri
+UC13 ..> UC12 : <<extend>>\n[fakultas akan dihapus dan masih berisi]
+UC20 ..> UC06 : <<extend>>\n[jika memilih foto]
+UC20 ..> UC10 : <<extend>>\n[jika memilih foto]
+UC20 ..> UC11 : <<extend>>\n[jika mengganti foto]
+@enduml

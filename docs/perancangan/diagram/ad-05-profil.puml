@@ -1,0 +1,29 @@
+@startuml
+title AD-05 — Ubah kata sandi dan cabut sesi lain
+skinparam defaultFontName DejaVu Sans
+|Petugas|
+start
+:Isi kata sandi saat ini, kata sandi baru dan konfirmasi;
+|Android|
+if (Konfirmasi sesuai?) then ([sesuai])
+  :Kirim permintaan perubahan;
+else ([berbeda])
+  :Tampilkan kesalahan konfirmasi;
+  stop
+endif
+|API|
+:Periksa sesi, batas percobaan, dan aturan kata sandi;
+if (Perubahan diterima?) then ([sesi aktif, sandi saat ini benar,
+sandi baru sah dan berbeda])
+  |PostgreSQL|
+  :Simpan hash baru dan cabut sesi lain
+dalam transaksi;
+  |Android|
+  :Reset formulir dan pertahankan sesi perangkat ini;
+else ([ditolak])
+  |Android|
+  :Tampilkan kesalahan atau arahkan ke Masuk
+bila sesi tidak berlaku;
+endif
+stop
+@enduml

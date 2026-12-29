@@ -1,0 +1,105 @@
+@startuml
+title Model kelas analisis Akademik UBD
+skinparam defaultFontName DejaVu Sans
+skinparam classAttributeIconSize 0
+hide empty members
+package "Pendataan" {
+  class Fakultas <<entity>> {
+    - id: UUID
+    - nama: String
+    + ubahNama(nama: String): void
+  }
+  class Mahasiswa <<entity>> {
+    - id: UUID
+    - nim: String
+    - nama: String
+    - jenisKelamin: JenisKelamin
+    - dicatatPada: Instant
+    - diubahPada: Instant
+    - revisi: Integer
+    + koreksi(data: DataMahasiswa, revisiHarapan: Integer): void
+    + pindahkanKe(tujuan: Fakultas): void
+  }
+  class FotoMahasiswa <<entity>> {
+    - mahasiswaId: UUID
+    + ganti(jpeg: Bytes, revisiMahasiswa: Integer): void
+  }
+  abstract class Foto <<konsep bersama>> {
+    - revisi: Integer
+    - jpeg: Bytes
+    - miniatur: Bytes
+    + baca(varian: VarianFoto): Bytes
+    # ukuranSah(jpeg: Bytes, miniatur: Bytes): Boolean
+  }
+}
+package "Akses" {
+  class AkunPetugas <<entity>> {
+    - id: UUID
+    - namaPengguna: String
+    - namaTampilan: String [0..1]
+    - hashKataSandi: String
+    - dibuatPada: Instant
+    - diubahPada: Instant
+    + ubahNamaTampilan(nama: String): void
+    + ubahHashKataSandi(hash: String): void
+  }
+  class FotoPetugas <<entity>> {
+    - petugasId: UUID
+    + ganti(jpeg: Bytes): void
+  }
+  class UndanganPetugas <<entity>> {
+    - id: UUID
+    - digestKode: Bytes
+    - dibuatPada: Instant
+    - kedaluwarsaPada: Instant
+    - terpakaiPada: Instant [0..1]
+    + berlakuPada(waktu: Instant): Boolean
+    + tandaiTerpakai(akun: AkunPetugas): void
+  }
+  class SesiPetugas <<entity>> {
+    - id: UUID
+    - digestToken: Bytes
+    - dibuatPada: Instant
+    - kedaluwarsaPada: Instant
+    - dicabutPada: Instant [0..1]
+    + aktifPada(waktu: Instant): Boolean
+    + cabut(waktu: Instant): void
+  }
+}
+package "Pelaporan" {
+  class SnapshotLaporan <<value object>> {
+    - dibuatPada: Instant
+    - cakupan: ReferensiFakultas [0..1]
+    - total: Integer
+    + berisiData(): Boolean
+  }
+  class BarisLaporan <<value object>> {
+    - nim: String
+    - nama: String
+    - jenisKelamin: JenisKelamin
+    - fakultas: ReferensiFakultas
+    - miniatur: Bytes [0..1]
+    + memilikiFoto(): Boolean
+  }
+  class PenyajiLaporan <<control>> {
+    - snapshotAktif: SnapshotLaporan [0..1]
+    - uriPdf: URI [0..1]
+    + tampilkanPratinjau(snapshot: SnapshotLaporan): void
+    + buatPdf(): URI
+    + cetakPdf(uri: URI): void
+    + bagikanPdf(uri: URI): void
+  }
+}
+Fakultas "1" -- "0..*" Mahasiswa : menaungi
+Mahasiswa "1" *-- "0..1" FotoMahasiswa : memiliki
+AkunPetugas "1" *-- "0..1" FotoPetugas : memiliki
+AkunPetugas "1" -- "0..*" SesiPetugas : membuka
+UndanganPetugas "0..*" -- "0..1" AkunPetugas : digunakan oleh
+Foto <|-- FotoMahasiswa
+Foto <|-- FotoPetugas
+SnapshotLaporan "1" *-- "0..*" BarisLaporan : memuat salinan
+SnapshotLaporan ..> Mahasiswa : menyalin identitas
+SnapshotLaporan ..> Fakultas : menyalin referensi
+SnapshotLaporan ..> FotoMahasiswa : menyalin miniatur
+PenyajiLaporan ..> SnapshotLaporan : menyajikan
+@enduml

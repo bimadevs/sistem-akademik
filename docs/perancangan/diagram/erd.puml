@@ -1,0 +1,69 @@
+@startuml
+title ERD logis PostgreSQL Akademik UBD
+skinparam defaultFontName DejaVu Sans
+skinparam linetype ortho
+hide circle
+entity faculties {
+  * id : uuid <<PK>>
+  --
+  * name : varchar(120) <<UQ>>
+}
+entity students {
+  * id : uuid <<PK>>
+  --
+  * nim : varchar(32) <<UQ>>
+  * name : varchar(120)
+  * gender : varchar(6)
+  * faculty_id : uuid <<FK>>
+  * created_at : timestamptz
+  * updated_at : timestamptz
+  * revision : integer
+}
+entity student_photos {
+  * student_id : uuid <<PK, FK>>
+  --
+  * revision : integer
+  * image : bytea
+  * thumbnail : bytea
+}
+entity staff_accounts {
+  * id : uuid <<PK>>
+  --
+  * username : varchar(32) <<UQ>>
+  display_name : varchar(120)
+  * password_hash : text
+  * created_at : timestamptz
+  * updated_at : timestamptz
+}
+entity staff_photos {
+  * staff_id : uuid <<PK, FK>>
+  --
+  * revision : integer
+  * image : bytea
+  * thumbnail : bytea
+}
+entity staff_invitations {
+  * id : uuid <<PK>>
+  --
+  * code_digest : bytea <<UQ>>
+  * created_at : timestamptz
+  * expires_at : timestamptz
+  used_at : timestamptz
+  used_by : uuid <<FK>>
+}
+entity staff_sessions {
+  * id : uuid <<PK>>
+  --
+  * staff_id : uuid <<FK>>
+  * token_digest : bytea <<UQ>>
+  * created_at : timestamptz
+  * expires_at : timestamptz
+  revoked_at : timestamptz
+}
+faculties ||--o{ students
+students ||--o| student_photos
+staff_accounts ||--o| staff_photos
+staff_accounts ||--o{ staff_sessions
+staff_accounts |o--o{ staff_invitations
+staff_accounts -[hidden]- faculties
+@enduml
