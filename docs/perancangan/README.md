@@ -858,12 +858,12 @@ Kelas memakai tiga kompartemen. `+` menandai operasi publik, `-` menandai atribu
 
 | Relasi | Arti |
 | --- | --- |
-| Fakultas **1** — **0..*** Mahasiswa | Asosiasi. Mahasiswa harus punya tepat satu fakultas dan dapat berpindah ke fakultas lain. |
-| Mahasiswa **1** ◆— **0..1** FotoMahasiswa dan AkunPetugas **1** ◆— **0..1** FotoPetugas | Komposisi. Identitas foto bergantung pada satu pemilik, dengan FK yang juga menjadi PK. |
-| AkunPetugas **1** — **0..*** SesiPetugas | Asosiasi. Setiap sesi terkait satu akun. Satu akun dapat punya beberapa sesi aktif atau tercabut. |
-| UndanganPetugas **0..*** — **0..1** AkunPetugas | Asosiasi. Satu undangan belum dipakai atau dipakai oleh satu akun. Multiplisitas dari sisi akun mengikuti skema fisik karena `used_by` memiliki FK tanpa batasan unik. Alur registrasi normal membuat akun baru saat memakai undangan. |
+| Fakultas **1** — **0..\*** Mahasiswa | Asosiasi (**One-to-Many**, `1 : 0..*`). Mahasiswa harus punya tepat satu fakultas dan dapat berpindah ke fakultas lain. |
+| Mahasiswa **1** ◆— **0..1** FotoMahasiswa dan AkunPetugas **1** ◆— **0..1** FotoPetugas | Komposisi (**One-to-One opsional**, `1 : 0..1`). Identitas foto bergantung pada satu pemilik, dengan FK yang juga menjadi PK. |
+| AkunPetugas **1** — **0..\*** SesiPetugas | Asosiasi (**One-to-Many**, `1 : 0..*`). Setiap sesi terkait satu akun. Satu akun dapat punya beberapa sesi aktif atau tercabut. |
+| UndanganPetugas **0..\*** — **0..1** AkunPetugas | Asosiasi (**One-to-Many opsional**, `0..1 : 0..*`). Satu undangan belum dipakai atau dipakai oleh satu akun. Multiplisitas dari sisi akun mengikuti skema fisik karena `used_by` memiliki FK tanpa batasan unik. Alur registrasi normal membuat akun baru saat memakai undangan. |
 | FotoMahasiswa dan FotoPetugas ▷ Foto | Generalisasi konseptual berdasarkan properti dan perilaku foto yang sama. |
-| SnapshotLaporan **1** ◆— **0..*** BarisLaporan | Komposisi nilai. Satu snapshot dapat kosong. Setiap baris merupakan salinan milik snapshot tersebut. |
+| SnapshotLaporan **1** ◆— **0..\*** BarisLaporan | Komposisi nilai (**One-to-Many**, `1 : 0..*`). Satu snapshot dapat kosong. Setiap baris merupakan salinan milik snapshot tersebut. |
 | SnapshotLaporan ⇢ Mahasiswa, Fakultas, FotoMahasiswa | Dependensi. Snapshot menyalin identitas, referensi fakultas, dan miniatur opsional. |
 | PenyajiLaporan ⇢ SnapshotLaporan | Dependensi pemakaian. PDF mengikuti snapshot aktif yang sama dengan pratinjau. |
 
@@ -1109,6 +1109,18 @@ classDiagram
 
 ERD memuat tujuh tabel domain dari migrasi. `schema_migrations` adalah tabel operasional terpisah. Laporan dibentuk dari `students`, `faculties`, dan `student_photos`. Kartu, riwayat, statistik, dan status filter juga berasal dari data yang sudah tersedia melalui kueri atau keadaan lokal. [Sumber PlantUML](diagram/erd.puml) · [Migrasi awal](../../server/migrations/001-initial.sql) · [Migrasi foto mahasiswa](../../server/migrations/002-student-photos.sql) · [Migrasi profil petugas](../../server/migrations/003-staff-profiles.sql)
 
+#### Tabel relasi dan kardinalitas ERD
+
+| Relasi Tabel | Kardinalitas | Kunci Asing (FK) & Aksi Hapus | Penjelasan |
+| --- | --- | --- | --- |
+| `faculties` → `students` | **One-to-Many** (`1 : 0..*`) | `students.faculty_id` (`ON DELETE RESTRICT`) | Satu fakultas menaungi nol atau banyak mahasiswa; setiap mahasiswa wajib masuk tepat satu fakultas. |
+| `students` → `student_photos` | **One-to-One opsional** (`1 : 0..1`) | `student_photos.student_id` (`PK, FK`, `ON DELETE CASCADE`) | Setiap mahasiswa memiliki paling banyak satu foto profil. |
+| `staff_accounts` → `staff_photos` | **One-to-One opsional** (`1 : 0..1`) | `staff_photos.staff_id` (`PK, FK`, `ON DELETE CASCADE`) | Setiap akun petugas memiliki paling banyak satu foto profil. |
+| `staff_accounts` → `staff_sessions` | **One-to-Many** (`1 : 0..*`) | `staff_sessions.staff_id` (`ON DELETE NO ACTION`) | Satu akun petugas dapat memiliki nol atau banyak sesi (aktif/tercabut). |
+| `staff_accounts` → `staff_invitations` | **One-to-Many opsional** (`0..1 : 0..*`) | `staff_invitations.used_by` (`NULL`, `ON DELETE NO ACTION`) | Satu undangan belum terpakai (`NULL`) atau dipakai oleh satu akun; pada alur registrasi normal, 1 undangan menghasilkan 1 akun baru. |
+
+Relasi **Many-to-Many (M:N)** tidak terdapat pada skema ini karena setiap mahasiswa hanya terdaftar pada tepat satu fakultas, sementara fitur seperti KRS atau mata kuliah (yang membutuhkan tabel penghubung M:N) berada di luar cakupan aplikasi.
+
 <details>
 <summary>Kode PlantUML (<code>diagram/erd.puml</code>)</summary>
 
@@ -1175,11 +1187,11 @@ entity staff_sessions {
   * expires_at : timestamptz
   revoked_at : timestamptz
 }
-faculties ||--o{ students
-students ||--o| student_photos
-staff_accounts ||--o| staff_photos
-staff_accounts ||--o{ staff_sessions
-staff_accounts |o--o{ staff_invitations
+faculties ||--o{ students : "menaungi\n1:N (One-to-Many)"
+students ||--o| student_photos : "memiliki\n1:0..1 (One-to-One)"
+staff_accounts ||--o| staff_photos : "memiliki\n1:0..1 (One-to-One)"
+staff_accounts ||--o{ staff_sessions : "membuka\n1:N (One-to-Many)"
+staff_accounts |o--o{ staff_invitations : "digunakan oleh\n0..1:N (One-to-Many opsional)"
 staff_accounts -[hidden]- faculties
 @enduml
 ```
@@ -1242,11 +1254,11 @@ erDiagram
     timestamptz revoked_at "NULL"
   }
 
-  faculties ||--o{ students : "menaungi"
-  students ||--o| student_photos : "memiliki"
-  staff_accounts ||--o| staff_photos : "memiliki"
-  staff_accounts ||--o{ staff_sessions : "membuka"
-  staff_accounts |o--o{ staff_invitations : "digunakan oleh"
+  faculties ||--o{ students : "menaungi (1:N One-to-Many)"
+  students ||--o| student_photos : "memiliki (1:0..1 One-to-One)"
+  staff_accounts ||--o| staff_photos : "memiliki (1:0..1 One-to-One)"
+  staff_accounts ||--o{ staff_sessions : "membuka (1:N One-to-Many)"
+  staff_accounts |o--o{ staff_invitations : "digunakan oleh (0..1:N One-to-Many opsional)"
 ```
 
 </details>

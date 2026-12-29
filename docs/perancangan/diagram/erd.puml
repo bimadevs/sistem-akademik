@@ -60,10 +60,10 @@ entity staff_sessions {
   * expires_at : timestamptz
   revoked_at : timestamptz
 }
-faculties ||--o{ students
-students ||--o| student_photos
-staff_accounts ||--o| staff_photos
-staff_accounts ||--o{ staff_sessions
-staff_accounts |o--o{ staff_invitations
+faculties ||--o{ students : "menaungi\n1:N (One-to-Many)"
+students ||--o| student_photos : "memiliki\n1:0..1 (One-to-One)"
+staff_accounts ||--o| staff_photos : "memiliki\n1:0..1 (One-to-One)"
+staff_accounts ||--o{ staff_sessions : "membuka\n1:N (One-to-Many)"
+staff_accounts |o--o{ staff_invitations : "digunakan oleh\n0..1:N (One-to-Many opsional)"
 staff_accounts -[hidden]- faculties
 @enduml

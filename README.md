@@ -121,6 +121,16 @@ Proyek ini disusun untuk tugas mata kuliah **Analisis dan Perancangan Sistem Inf
 
 ![ERD PostgreSQL Akademik UBD](docs/perancangan/diagram/erd.svg)
 
+| Relasi Tabel | Kardinalitas | Kunci Asing (FK) |
+| --- | --- | --- |
+| `faculties` → `students` | **One-to-Many (1:N)** | `students.faculty_id` (`ON DELETE RESTRICT`) |
+| `students` → `student_photos` | **One-to-One opsional (1:0..1)** | `student_photos.student_id` (`PK, FK`, `ON DELETE CASCADE`) |
+| `staff_accounts` → `staff_photos` | **One-to-One opsional (1:0..1)** | `staff_photos.staff_id` (`PK, FK`, `ON DELETE CASCADE`) |
+| `staff_accounts` → `staff_sessions` | **One-to-Many (1:N)** | `staff_sessions.staff_id` (`ON DELETE NO ACTION`) |
+| `staff_accounts` → `staff_invitations` | **One-to-Many opsional (0..1:N)** | `staff_invitations.used_by` (`NULL`, `ON DELETE NO ACTION`) |
+
+<sub>Catatan: Relasi <strong>Many-to-Many (M:N)</strong> tidak digunakan pada skema ini karena setiap mahasiswa hanya terdaftar pada satu fakultas, sementara fitur seperti KRS/mata kuliah berada di luar cakupan aplikasi.</sub>
+
 [Struktur Tabel & Indeks PostgreSQL](docs/perancangan/README.md#31-desain-basis-data) &middot; [Sumber PlantUML](docs/perancangan/diagram/erd.puml)
 
 ### Activity Diagram (Swimlane — 5 Alur Utama)
