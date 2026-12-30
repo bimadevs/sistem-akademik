@@ -1,6 +1,5 @@
 import { BottomSheet, RNHostView } from '@expo/ui';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -11,16 +10,8 @@ import {
   StyleSheet,
   TextInput,
   View,
-  useWindowDimensions,
 } from 'react-native';
-import Animated, {
-  Easing,
-  ReduceMotion,
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 import { Choices, Select } from '@/components/academic/choices';
 import { useConfirm } from '@/components/academic/confirm-dialog';
@@ -33,6 +24,7 @@ import {
   listItemLayout,
 } from '@/components/academic/motion';
 import { StoredStudentAvatar, StudentAvatar } from '@/components/academic/student-avatar';
+import { StudentIdCard } from '@/components/academic/student-id-card';
 import { radii, usePalette } from '@/components/academic/theme';
 import {
   AppIcon,
@@ -964,261 +956,6 @@ export function Faculties() {
   );
 }
 
-/** Generate deterministic bar widths from NIM digits for an Apple Wallet–style back card strip. */
-function nimBars(nim: string): number[] {
-  const digits = nim.replace(/\D/g, '') || '0123456789';
-  const result: number[] = [];
-  for (let i = 0; i < 28; i++) {
-    const code = digits.charCodeAt(i % digits.length) - 48;
-    result.push((code % 4) + 1);
-  }
-  return result;
-}
-
-function FlipStudentCard({ student }: { student: Student }) {
-  const palette = usePalette();
-  const progress = useSharedValue(0);
-  const [flipped, setFlipped] = useState(false);
-
-  const toggle = () => {
-    const next = flipped ? 0 : 1;
-    setFlipped(!flipped);
-    progress.set(
-      withTiming(next, {
-        duration: 420,
-        easing: Easing.out(Easing.cubic),
-        reduceMotion: ReduceMotion.System,
-      }),
-    );
-  };
-
-  const frontStyle = useAnimatedStyle(() => {
-    const rotateY = interpolate(progress.value, [0, 1], [0, 180]);
-    const opacity = interpolate(progress.value, [0, 0.49, 0.5, 1], [1, 1, 0, 0]);
-    return {
-      opacity,
-      transform: [{ perspective: 1100 }, { rotateY: `${rotateY}deg` }],
-    };
-  });
-
-  const backStyle = useAnimatedStyle(() => {
-    const rotateY = interpolate(progress.value, [0, 1], [180, 360]);
-    const opacity = interpolate(progress.value, [0, 0.49, 0.5, 1], [0, 0, 1, 1]);
-    return {
-      opacity,
-      transform: [{ perspective: 1100 }, { rotateY: `${rotateY}deg` }],
-    };
-  });
-
-  const bars = nimBars(student.nim);
-
-  return (
-    <View style={{ gap: 16 }}>
-      <ApplePressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          flipped
-            ? `Sisi belakang kartu ${student.name}. Ketuk untuk melihat sisi depan.`
-            : `Kartu mahasiswa ${student.name}, NIM ${student.nim}, ${student.faculty.name}. Ketuk untuk membalik.`
-        }
-        onPress={toggle}
-        scaleTo={0.97}
-      >
-        <View style={{ minHeight: 336 }}>
-          {/* Front Face */}
-          <Animated.View
-            style={[
-              styles.idFace,
-              {
-                backgroundColor: palette.idCard,
-                borderColor: palette.idCardBorder,
-              },
-              frontStyle,
-            ]}
-          >
-            <Image
-              source={require('@/assets/images/academic-banner-still.png')}
-              style={styles.idArtwork}
-              contentFit="cover"
-              contentPosition="right center"
-              accessible={false}
-            />
-            <View style={styles.idTopRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
-                <View
-                  style={{
-                    padding: 5,
-                    borderRadius: 10,
-                    backgroundColor: '#FFFFFF',
-                    borderWidth: 1,
-                    borderColor: 'rgba(255,255,255,0.22)',
-                  }}
-                >
-                  <Image
-                    source={require('@/assets/images/ubd-emblem.png')}
-                    style={{ width: 24, height: 24 }}
-                    contentFit="contain"
-                    accessible={false}
-                  />
-                </View>
-                <Copy kind="label" tone="idCardInk" style={{ flexShrink: 1 }}>
-                  Universitas Buddhi Dharma
-                </Copy>
-              </View>
-              <View style={styles.idStatusPill}>
-                <View style={styles.idStatusDot} />
-                <Copy kind="fine" tone="idCardInk" style={{ fontFamily: 'Inter_600SemiBold' }}>
-                  ID
-                </Copy>
-              </View>
-            </View>
-
-            <View style={{ gap: 16, flex: 1, justifyContent: 'center' }}>
-              <StoredStudentAvatar student={student} size={84} onDarkCard />
-              <View style={{ gap: 4 }}>
-                <Copy kind="title" tone="idCardInk">
-                  {student.name}
-                </Copy>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingTop: 2 }}>
-                  <View style={[styles.nimBadge, { backgroundColor: palette.idCardElevated, borderColor: palette.idCardBorder }]}>
-                    <Copy
-                      kind="captionStrong"
-                      tone="idCardInk"
-                      style={{ fontVariant: ['tabular-nums'] }}
-                    >
-                      NIM {student.nim}
-                    </Copy>
-                  </View>
-                </View>
-                <Copy kind="body" tone="idCardMuted" style={{ paddingTop: 2 }}>
-                  {student.faculty.name}
-                </Copy>
-              </View>
-            </View>
-
-            <View style={[styles.idFooter, { borderTopColor: palette.idCardBorder }]}>
-              <Copy kind="fine" tone="idCardMuted">
-                Kartu referensi internal
-              </Copy>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <AppIcon name="flip" size={16} tone="idCardAction" />
-                <Copy kind="fine" tone="idCardAction" style={{ fontFamily: 'Inter_600SemiBold' }}>
-                  Balik
-                </Copy>
-              </View>
-            </View>
-          </Animated.View>
-
-          {/* Back Face */}
-          <Animated.View
-            style={[
-              styles.idFace,
-              styles.idBack,
-              {
-                backgroundColor: palette.idCardElevated,
-                borderColor: palette.idCardBorder,
-              },
-              backStyle,
-            ]}
-          >
-            <View style={styles.idTopRow}>
-              <Copy kind="heading" tone="idCardInk">
-                Identitas Akademik
-              </Copy>
-              <View
-                style={{
-                  padding: 5,
-                  borderRadius: 10,
-                  backgroundColor: '#FFFFFF',
-                }}
-              >
-                <Image
-                  source={require('@/assets/images/ubd-emblem.png')}
-                  style={{ width: 24, height: 24 }}
-                  contentFit="contain"
-                  accessible={false}
-                />
-              </View>
-            </View>
-
-            <View style={styles.backGrid}>
-              {[
-                ['NIM', student.nim],
-                ['Jenis kelamin', genderLabel(student.gender)],
-                ['Fakultas', student.faculty.name],
-                ['Dicatat', date.format(new Date(student.createdAt))],
-              ].map(([label, value]) => (
-                <View key={label} style={[styles.backCell, { borderColor: palette.idCardBorder }]}>
-                  <Copy kind="fine" tone="idCardMuted">
-                    {label}
-                  </Copy>
-                  <Copy
-                    kind="label"
-                    tone="idCardInk"
-                    style={label === 'NIM' ? { fontVariant: ['tabular-nums'] } : undefined}
-                  >
-                    {value}
-                  </Copy>
-                </View>
-              ))}
-            </View>
-
-            <View style={{ gap: 10 }}>
-              <View
-                accessible={false}
-                style={[styles.barStrip, { backgroundColor: palette.idCard, borderColor: palette.idCardBorder }]}
-              >
-                {bars.map((w, i) => (
-                  <View
-                    key={i}
-                    style={{
-                      width: w,
-                      height: i % 5 === 0 ? 30 : 24,
-                      borderRadius: 1,
-                      backgroundColor: i % 7 === 0 ? palette.idCardAction : 'rgba(255,255,255,0.72)',
-                    }}
-                  />
-                ))}
-              </View>
-              <View style={styles.idTopRow}>
-                <Copy
-                  kind="fine"
-                  tone="idCardMuted"
-                  style={{ fontVariant: ['tabular-nums'] }}
-                >
-                  {student.nim}
-                </Copy>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <AppIcon name="flip" size={16} tone="idCardAction" />
-                  <Copy kind="fine" tone="idCardAction" style={{ fontFamily: 'Inter_600SemiBold' }}>
-                    Depan
-                  </Copy>
-                </View>
-              </View>
-            </View>
-          </Animated.View>
-        </View>
-      </ApplePressable>
-
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Button
-          label={flipped ? 'Lihat sisi depan' : 'Balik sisi kartu'}
-          icon="flip"
-          variant="tonal"
-          onPress={toggle}
-          style={{ flex: 1, minWidth: 160 }}
-        />
-        <Button
-          label="Buka detail"
-          icon="person-outline"
-          variant="outline"
-          onPress={() => router.push({ pathname: '/mahasiswa/[id]', params: { id: student.id } })}
-        />
-      </View>
-    </View>
-  );
-}
-
 export function StudentDetail({ card = false }: { card?: boolean }) {
   const { id } = useLocalSearchParams<{ id: string }>();
   const palette = usePalette();
@@ -1226,7 +963,7 @@ export function StudentDetail({ card = false }: { card?: boolean }) {
   const student = result.data;
 
   return (
-    <Screen narrow>
+    <Screen narrow={!card}>
       <Heading back>{card ? 'Kartu Mahasiswa' : 'Detail mahasiswa'}</Heading>
       {result.isPending ? (
         <Loading />
@@ -1246,7 +983,7 @@ export function StudentDetail({ card = false }: { card?: boolean }) {
         student && (
           <>
             {card ? (
-              <FlipStudentCard student={student} />
+              <StudentIdCard student={student} />
             ) : (
               <>
                 <IdentityPanel style={{ alignItems: 'flex-start', gap: 16 }}>
@@ -1697,84 +1434,10 @@ export function EditStudent() {
 }
 
 const styles = StyleSheet.create({
-  idFace: {
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    padding: 22,
-    gap: 20,
-    minHeight: 336,
-    overflow: 'hidden',
-    backfaceVisibility: 'hidden',
-    justifyContent: 'space-between',
-  },
-  idBack: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  idArtwork: {
-    ...StyleSheet.absoluteFill,
-    opacity: 0.78,
-  },
-  idTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  idStatusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radii.pill,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
-  },
-  idStatusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#2997FF',
-  },
   nimBadge: {
     borderRadius: radii.pill,
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 5,
-  },
-  idFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 14,
-    borderTopWidth: 1,
-  },
-  backGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  backCell: {
-    width: '47.5%',
-    flexGrow: 1,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
-    gap: 3,
-    backgroundColor: 'rgba(29,29,31,0.55)',
-  },
-  barStrip: {
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
 });

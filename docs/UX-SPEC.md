@@ -18,7 +18,7 @@ Layout publik memuat Masuk dan Daftar. Layout privat mempunyai tab Beranda, Maha
 | Fakultas | `/fakultas` | Daftar fakultas dan tindakan Tambah fakultas. Ketukan pada baris membuka daftar mahasiswa dengan filter fakultas aktif. Tombol `⋮` pada tiap baris membuka sheet Kelola fakultas untuk **Ubah nama fakultas** dan **Hapus fakultas** (meminta pilihan fakultas tujuan bila masih ada mahasiswa). | FR-06 |
 | Tambah dan Ubah | `/mahasiswa/tambah`, `/mahasiswa/[id]/ubah` | NIM dengan papan ketik digit, nama, pilihan Pria/Wanita, pemilih fakultas, dan Simpan. | FR-05 |
 | Detail | `/mahasiswa/[id]` | Nama, NIM, jenis kelamin, fakultas, dan tindakan Ubah. | FR-04, FR-05 |
-| Kartu Mahasiswa | `/kartu`, `/kartu/[id]` | Daftar pilihan yang bisa dicari dan kartu dengan nama, NIM, serta fakultas. | FR-07 |
+| Kartu Mahasiswa | `/kartu`, `/kartu/[id]` | Daftar pilihan yang bisa dicari dan KTM lanskap standar CR80 (85,6 × 54 mm) berbahan PVC putih dengan kop Biru Akademik `#0066CC`, emblem & watermark UBD, pasfoto formal 3:4, nama lengkap, NIM, fakultas, jenis kelamin, tanggal pencatatan, animasi balik 3D ke sisi belakang (catatan internal + barcode Code 39 asli), serta tombol **Balik kartu**, **Salin NIM**, **Cetak KTM** (depan & belakang ukuran asli CR80), dan **Buka detail**. | FR-07 |
 | Riwayat Pendataan | `/mahasiswa?sort=recent` | Daftar dari waktu pencatatan terbaru, tanggal pencatatan, dan akses detail. | FR-08 |
 | Statistik | `/statistik` | Jumlah keseluruhan dan rincian per fakultas serta jenis kelamin dengan angka dan label. | FR-09 |
 | Laporan | `/laporan` | Pemilih fakultas, tanggal, total, dan pratinjau semua kolom laporan. Tindakan Siapkan PDF membuka opsi Cetak dan Bagikan. | FR-10 |
