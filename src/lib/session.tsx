@@ -7,6 +7,7 @@ import { ApiError, describe, request, type ApiOptions } from './api';
 import { cleanReportFiles } from './report-files';
 
 const key = 'ubd.staff.session';
+const isWeb = Platform.OS === 'web';
 type State = 'checking' | 'guest' | 'member' | 'unavailable';
 type Session = {
   state: State;
@@ -21,15 +22,17 @@ const SessionContext = createContext<Session | null>(null);
 export function SessionProvider({ children }: PropsWithChildren) {
   const queryClient = useQueryClient();
   const token = useRef<string | null>(null);
+  const authenticated = useRef(false);
   const [state, setState] = useState<State>('checking');
   const [issue, setIssue] = useState('');
 
   const clear = useCallback(async () => {
     token.current = null;
+    authenticated.current = false;
     setState('guest');
     await queryClient.cancelQueries();
     queryClient.clear();
-    if (Platform.OS !== 'web') {
+    if (!isWeb) {
       await SecureStore.deleteItemAsync(key);
       cleanReportFiles();
     }
@@ -37,13 +40,21 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
   const retry = useCallback(async () => {
     try {
-      const stored = Platform.OS === 'web' ? token.current : await SecureStore.getItemAsync(key);
+      if (isWeb) {
+        await request('/auth/session');
+        authenticated.current = true;
+        setState('member');
+        return;
+      }
+      const stored = await SecureStore.getItemAsync(key);
       if (!stored) {
+        authenticated.current = false;
         setState('guest');
         return;
       }
       await request('/auth/session', {}, stored);
       token.current = stored;
+      authenticated.current = true;
       setState('member');
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -66,11 +77,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
   const api = useCallback(async <T,>(path: string, options?: ApiOptions) => {
     const current = token.current;
-    if (!current) throw new ApiError(401, 'UNAUTHENTICATED', 'Masuk untuk melanjutkan.');
+    if (!isWeb && !current) throw new ApiError(401, 'UNAUTHENTICATED', 'Masuk untuk melanjutkan.');
     try {
-      return await request<T>(path, options, current);
+      return await request<T>(path, options, isWeb ? undefined : current ?? undefined);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401 && token.current === current) {
+      if (error instanceof ApiError && error.status === 401 && (isWeb || token.current === current)) {
         await clear().catch(() => undefined);
       }
       throw error;
@@ -78,16 +89,42 @@ export function SessionProvider({ children }: PropsWithChildren) {
   }, [clear]);
 
   useEffect(() => {
+    const checkSession = () => {
+      if (authenticated.current) {
+        void api('/auth/session').catch(() => undefined);
+      }
+    };
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active' && token.current) void api('/auth/session').catch(() => undefined);
+      if (next === 'active') checkSession();
     });
+    if (isWeb && typeof document !== 'undefined') {
+      const onVisibility = () => {
+        if (document.visibilityState === 'visible') checkSession();
+      };
+      document.addEventListener('visibilitychange', onVisibility);
+      return () => {
+        subscription.remove();
+        document.removeEventListener('visibilitychange', onVisibility);
+      };
+    }
     return () => subscription.remove();
   }, [api]);
 
   async function signIn(username: string, password: string) {
+    if (isWeb) {
+      await request('/auth/login', {
+        method: 'POST',
+        headers: { 'X-Auth-Transport': 'cookie' },
+        body: { username, password },
+      });
+      authenticated.current = true;
+      setState('member');
+      return;
+    }
     const session = await request<{ token: string }>('/auth/login', { method: 'POST', body: { username, password } });
-    if (Platform.OS !== 'web') await SecureStore.setItemAsync(key, session.token);
+    await SecureStore.setItemAsync(key, session.token);
     token.current = session.token;
+    authenticated.current = true;
     setState('member');
   }
 

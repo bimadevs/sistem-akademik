@@ -17,6 +17,7 @@ Aplikasi internal ini mendukung tugas kuliah dengan satu alur lengkap dari penda
 | [Design System](../DESIGN.md) | Arah visual Android, token, komponen, dan kriteria tinjauan visual. |
 | [OpenAPI 3.1](openapi.yaml) | Kontrak endpoint, struktur JSON, dan status HTTP. |
 | [ADR 0001](adr/0001-dataset-laporan-dan-pdf-android.md) | Alasan memakai satu dataset untuk pratinjau dan PDF yang dibentuk di Android. |
+| [ADR 0002](adr/0002-dukungan-web-same-origin-cookie-dan-pdf-server.md) | Keputusan Web SPA same-origin, sesi cookie `HttpOnly` + CSRF, render PDF server via Chromium, dan streaming unduh APK. |
 | [Test Plan](TEST-PLAN.md) | Keterlacakan kebutuhan ke kasus uji dan bukti penerimaan. |
 | [Operations](OPERATIONS.md) | Persiapan development, rilis production, pencadangan, dan pemulihan. |
 | [Tasks](TASKS.md) | Urutan pengerjaan dan verifikasi tiap bagian. |

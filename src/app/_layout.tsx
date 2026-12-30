@@ -9,6 +9,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 
+import { ConfirmDialogProvider } from '@/components/academic/confirm-dialog';
 import { AppearanceProvider, useIsDark, usePalette } from '@/components/academic/theme';
 import { BrandSplash, Button, Message, Screen } from '@/components/academic/ui';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -102,9 +103,11 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={client}>
       <AppearanceProvider>
-        <SessionProvider>
-          <Navigation />
-        </SessionProvider>
+        <ConfirmDialogProvider>
+          <SessionProvider>
+            <Navigation />
+          </SessionProvider>
+        </ConfirmDialogProvider>
       </AppearanceProvider>
     </QueryClientProvider>
   );

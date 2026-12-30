@@ -4,6 +4,15 @@ on:
   push:
     branches: [master]
     paths:
+      - 'src/**'
+      - 'shared/**'
+      - 'assets/**'
+      - 'public/**'
+      - 'app.json'
+      - 'app.config.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.dockerignore'
       - 'server/**'
       - 'deploy/**'
       - .github/workflows/api-image.yml
@@ -58,7 +67,8 @@ jobs:
         id: build
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
-          context: ./server
+          context: .
+          file: ./server/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ env.IMAGE }}:sha-${{ env.SOURCE_SHA }}
@@ -112,7 +122,23 @@ jobs:
           docker compose up -d --force-recreate --wait --wait-timeout 120 db migrate api
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
-          const response = await fetch(`http://127.0.0.1:${process.env.API_HOST_PORT}/api/v1/auth/login`, {
+          const base = `http://127.0.0.1:${process.env.API_HOST_PORT}`;
+
+          // Verify Web SPA static serving, deep-link fallback, and PWA manifest.
+          for (const page of ['/', '/mahasiswa', '/laporan']) {
+            const res = await fetch(`${base}${page}`);
+            assert.equal(res.status, 200, `Expected 200 for ${page}`);
+            assert.match(res.headers.get('content-type') ?? '', /text\/html/i);
+          }
+          const manifestRes = await fetch(`${base}/manifest.json`);
+          assert.equal(manifestRes.status, 200);
+          assert.equal((await manifestRes.json()).short_name, 'Akademik UBD');
+          const missingApi = await fetch(`${base}/api/v1/does-not-exist`);
+          assert.equal(missingApi.status, 404);
+          assert.equal((await missingApi.json()).code, 'NOT_FOUND');
+
+          // Verify Bearer token login (Android APK compatibility).
+          const response = await fetch(`${base}/api/v1/auth/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username: 'petugas.ci', password: 'ci-fixture-password' }),
@@ -120,13 +146,58 @@ jobs:
           assert.equal(response.status, 200);
           const { token } = await response.json();
           assert.ok(token);
-          const faculty = await fetch(`http://127.0.0.1:${process.env.API_HOST_PORT}/api/v1/faculties`, {
+          const faculty = await fetch(`${base}/api/v1/faculties`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify({ name: 'Fakultas Uji Integrasi' }),
           });
           assert.equal(faculty.status, 201);
-          assert.equal((await faculty.json()).name, 'Fakultas Uji Integrasi');
+          const createdFaculty = await faculty.json();
+          assert.equal(createdFaculty.name, 'Fakultas Uji Integrasi');
+
+          // Verify HttpOnly cookie auth + CSRF protection (Web browser).
+          const cookieLogin = await fetch(`${base}/api/v1/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Auth-Transport': 'cookie' },
+            body: JSON.stringify({ username: 'petugas.ci', password: 'ci-fixture-password' }),
+          });
+          assert.equal(cookieLogin.status, 200);
+          assert.equal((await cookieLogin.json()).token, undefined);
+          const setCookie = cookieLogin.headers.get('set-cookie') ?? '';
+          assert.match(setCookie, /ubd_session=/);
+          assert.match(setCookie, /HttpOnly/i);
+          assert.match(setCookie, /SameSite=Lax/i);
+          const cookieHeader = setCookie.split(';')[0];
+          assert.equal((await fetch(`${base}/api/v1/auth/session`, { headers: { Cookie: cookieHeader } })).status, 204);
+          assert.equal((await fetch(`${base}/api/v1/auth/logout`, { method: 'POST', headers: { Cookie: cookieHeader } })).status, 403);
+
+          // Verify APK download meta endpoint responds cleanly.
+          const apkMeta = await fetch(`${base}/api/v1/downloads/android-apk/meta`);
+          assert.equal(apkMeta.status, 200);
+          assert.equal(typeof (await apkMeta.json()).available, 'boolean');
+
+          // Seed one student and verify server-side Chromium PDF generation.
+          const createdStudent = await fetch(`${base}/api/v1/students`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Cookie: cookieHeader, 'X-Requested-With': 'fetch' },
+            body: JSON.stringify({
+              nim: '002026099001',
+              name: 'Mahasiswa CI PDF',
+              gender: 'PRIA',
+              facultyId: createdFaculty.id,
+            }),
+          });
+          assert.equal(createdStudent.status, 201);
+          const pdfRes = await fetch(`${base}/api/v1/reports/students/pdf`, { headers: { Cookie: cookieHeader } });
+          assert.equal(pdfRes.status, 200);
+          assert.match(pdfRes.headers.get('content-type') ?? '', /application\/pdf/i);
+          const pdfBytes = new Uint8Array(await pdfRes.arrayBuffer());
+          assert.equal(new TextDecoder().decode(pdfBytes.slice(0, 5)), '%PDF-');
+
+          assert.equal((await fetch(`${base}/api/v1/auth/logout`, {
+            method: 'POST',
+            headers: { Cookie: cookieHeader, 'X-Requested-With': 'fetch' },
+          })).status, 204);
           JS
 
       - name: Test compatibility with external PostgreSQL TLS

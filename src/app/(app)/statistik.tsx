@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { PageTitle } from '@/components/academic/page-title';
 import { ApplePressable, Reveal } from '@/components/academic/motion';
 import { radii, usePalette } from '@/components/academic/theme';
 import {
@@ -14,6 +15,7 @@ import {
   Message,
   Screen,
   Surface,
+  WebRefreshButton,
 } from '@/components/academic/ui';
 import { describe, genderLabel, type Statistics } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -38,7 +40,18 @@ export default function StatisticsScreen() {
 
   return (
     <Screen>
-      <Heading back subtitle="Ringkasan demografi dan sebaran fakultas">
+      <PageTitle title="Statistik" />
+      <Heading
+        back
+        subtitle="Ringkasan demografi dan sebaran fakultas"
+        action={
+          <WebRefreshButton
+            busy={result.isFetching}
+            label="Muat ulang statistik"
+            onPress={() => void result.refetch()}
+          />
+        }
+      >
         Statistik
       </Heading>
 

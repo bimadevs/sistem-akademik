@@ -17,9 +17,10 @@ import {
   Message,
   Screen,
   Surface,
+  WebRefreshButton,
 } from '@/components/academic/ui';
 import { describe, genderLabel, type Report } from '@/lib/api';
-import { renderReport } from '@/lib/report-files';
+import { downloadReportPdfWeb, printReportWeb, renderReport } from '@/lib/report-files';
 import { useSession } from '@/lib/session';
 import { useFaculties } from './students';
 
@@ -38,7 +39,7 @@ export function ReportScreen() {
   const wide = width >= 600;
   const faculties = useFaculties();
   const [faculty, setFaculty] = useState('');
-  const [printing, setPrinting] = useState<'render' | 'print' | 'share' | null>(null);
+  const [printing, setPrinting] = useState<'render' | 'print' | 'share' | 'download' | null>(null);
   const [issue, setIssue] = useState('');
   const inFlight = useRef(false);
   const [ready, setReady] = useState<{ report: Report; uri: string }>();
@@ -55,15 +56,19 @@ export function ReportScreen() {
   const uri = ready?.report === report ? ready?.uri : undefined;
   const rows = query.isSuccess ? report?.rows ?? [] : [];
 
-  async function handle(action: 'render' | 'print' | 'share') {
+  async function handle(action: 'render' | 'print' | 'share' | 'download') {
     if (!report?.total || inFlight.current) return;
     inFlight.current = true;
     setPrinting(action);
     setIssue('');
     try {
-      if (action === 'render') {
+      if (action === 'download') {
+        await downloadReportPdfWeb(report, faculty);
+      } else if (action === 'render') {
         const file = await renderReport(report);
         if (file) setReady({ report, uri: file });
+      } else if (Platform.OS === 'web' && action === 'print') {
+        await printReportWeb(report);
       } else if (uri && action === 'print') {
         await Print.printAsync({ uri });
       } else if (uri && (await Sharing.isAvailableAsync())) {
@@ -96,7 +101,19 @@ export function ReportScreen() {
         contentContainerStyle={{ paddingBottom: wide ? 116 : 196 }}
         ListHeaderComponent={
           <View style={{ gap: 16, paddingBottom: 14 }}>
-            <Heading subtitle="Pratinjau dan PDF A4 selalu memakai snapshot yang sama">
+            <Heading
+              subtitle="Pratinjau dan PDF A4 selalu memakai snapshot yang sama"
+              action={
+                <WebRefreshButton
+                  busy={query.isFetching}
+                  label="Muat ulang laporan"
+                  onPress={() => {
+                    setReady(undefined);
+                    void query.refetch();
+                  }}
+                />
+              }
+            >
               Laporan
             </Heading>
 
@@ -275,11 +292,35 @@ export function ReportScreen() {
                 {report.total} data
               </Copy>
               <Copy kind="fine" tone="secondary" numberOfLines={1}>
-                {uri ? 'PDF siap cetak' : 'Snapshot A4'}
+                {Platform.OS === 'web'
+                  ? report.total
+                    ? 'PDF A4 siap unduh'
+                    : 'Snapshot A4'
+                  : uri
+                    ? 'PDF siap cetak'
+                    : 'Snapshot A4'}
               </Copy>
             </View>
 
-            {uri ? (
+            {Platform.OS === 'web' ? (
+              <View style={{ flexDirection: 'row', gap: 8, flexShrink: 1 }}>
+                <Button
+                  icon="download"
+                  label="Unduh PDF"
+                  onPress={() => void handle('download')}
+                  disabled={!report.total || query.isFetching || printing === 'print'}
+                  busy={printing === 'download'}
+                />
+                <Button
+                  icon="print"
+                  label="Cetak"
+                  variant="outline"
+                  onPress={() => void handle('print')}
+                  disabled={!report.total || query.isFetching || printing === 'download'}
+                  busy={printing === 'print'}
+                />
+              </View>
+            ) : uri ? (
               <View style={{ flexDirection: 'row', gap: 8, flexShrink: 1 }}>
                 <Button
                   icon="print"
@@ -299,7 +340,7 @@ export function ReportScreen() {
               </View>
             ) : (
               <Button
-                label={Platform.OS === 'web' ? 'Cetak' : 'Siapkan PDF'}
+                label="Siapkan PDF"
                 icon="picture-as-pdf"
                 disabled={!report.total || query.isFetching}
                 busy={printing === 'render'}

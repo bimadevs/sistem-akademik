@@ -2,11 +2,12 @@ openapi: 3.1.0
 info:
   title: API Pendataan Mahasiswa UBD
   version: 1.0.0
-  description: Kontrak desain untuk Android dan backend.
+  description: Kontrak desain untuk Android, Web SPA, dan backend.
 servers:
   - url: /api/v1
 security:
   - sessionToken: []
+  - cookieAuth: []
 paths:
   /health/ready:
     get:
@@ -44,6 +45,11 @@ paths:
       operationId: loginStaff
       summary: Buat sesi petugas
       security: []
+      parameters:
+        - name: X-Auth-Transport
+          in: header
+          description: Kirim nilai `cookie` dari browser Web untuk menerima cookie `HttpOnly` (`ubd_session`) tanpa token mentah di body JSON.
+          schema: {type: string, enum: [cookie, bearer]}
       requestBody:
         required: true
         content:
@@ -58,13 +64,17 @@ paths:
       responses:
         '200':
           description: Sesi aktif
+          headers:
+            Set-Cookie:
+              description: 'Disertakan saat `X-Auth-Transport: cookie`. Berisi `ubd_session` (`HttpOnly; SameSite=Lax; Path=/api/v1; Max-Age=43200`).'
+              schema: {type: string}
           content:
             application/json:
               schema:
                 type: object
-                required: [token, expiresAt]
+                required: [expiresAt]
                 properties:
-                  token: {type: string}
+                  token: {type: string, description: 'Dikembalikan hanya pada mode Bearer (default untuk Android APK).'}
                   expiresAt: {$ref: '#/components/schemas/Timestamp'}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
@@ -389,6 +399,9 @@ paths:
                 type: object
                 required: [generatedAt, faculty, total, rows]
                 properties:
+                  snapshotId:
+                    description: ID snapshot sementara milik petugas (TTL 10 menit) untuk mengunduh PDF yang identik dengan pratinjau.
+                    $ref: '#/components/schemas/Id'
                   generatedAt: {$ref: '#/components/schemas/Timestamp'}
                   faculty:
                     description: Null berarti semua fakultas.
@@ -415,11 +428,78 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         default: {$ref: '#/components/responses/Error'}
+  /reports/students/pdf:
+    get:
+      operationId: downloadStudentReportPdf
+      summary: Unduh berkas PDF A4 laporan mahasiswa dari backend (Headless Chromium)
+      parameters:
+        - $ref: '#/components/parameters/FacultyFilter'
+        - name: snapshotId
+          in: query
+          description: ID snapshot dari `GET /reports/students` agar isi PDF identik dengan pratinjau.
+          schema: {$ref: '#/components/schemas/Id'}
+      responses:
+        '200':
+          description: Berkas PDF A4 laporan mahasiswa
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+            X-Report-Total:
+              schema: {type: string}
+            X-Report-Generated-At:
+              schema: {type: string}
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /downloads/android-apk/meta:
+    get:
+      operationId: getAndroidApkMeta
+      summary: Metadata ketersediaan berkas APK Android untuk unduhan langsung di Web
+      security: []
+      responses:
+        '200':
+          description: Status ketersediaan APK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available]
+                properties:
+                  available: {type: boolean}
+                  version: {type: string}
+                  fileName: {type: string}
+                  sizeBytes: {type: integer, minimum: 0}
+                  sha256: {type: string}
+                  downloadUrl: {type: string}
+  /downloads/android-apk:
+    get:
+      operationId: downloadAndroidApk
+      summary: Alirkan berkas APK Android langsung ke browser
+      security: []
+      responses:
+        '200':
+          description: Berkas APK Android
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+          content:
+            application/vnd.android.package-archive:
+              schema: {type: string, format: binary}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/RateLimit'}
 components:
   securitySchemes:
     sessionToken:
       type: http
       scheme: bearer
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: ubd_session
   parameters:
     FacultyFilter:
       name: facultyId
@@ -562,12 +642,15 @@ components:
             - INVALID_CURRENT_PASSWORD
             - PHOTO_NOT_FOUND
             - UNAUTHENTICATED
+            - CSRF_FORBIDDEN
             - NOT_FOUND
             - USERNAME_EXISTS
             - FACULTY_EXISTS
             - FACULTY_IN_USE
             - NIM_EXISTS
             - STALE_REVISION
+            - EMPTY_REPORT
+            - APK_UNAVAILABLE
             - PAYLOAD_TOO_LARGE
             - RATE_LIMITED
             - UNAVAILABLE

@@ -3,14 +3,20 @@ import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 
+import { reportFileName, type ReportDocument } from '../../shared/report-html.ts';
 import { transaction } from './db.ts';
 import { HttpError, isDbError, parse } from './http.ts';
+import type { ReportPdfService } from './report-pdf.ts';
 import { photoUpload, prepareStudentPhoto, studentPhotoBodyLimit, writeStudentPhoto } from './student-photos.ts';
 
 const id = z.uuid();
 const params = z.strictObject({ id });
 const facultyFilter = { facultyId: id.optional() };
 const reportQuery = z.strictObject(facultyFilter);
+const reportPdfQuery = z.strictObject({
+  ...facultyFilter,
+  snapshotId: id.optional(),
+});
 const photoQuery = z.strictObject({ size: z.enum(['profile', 'thumbnail']).optional() });
 const positiveInteger = z.string().regex(/^[0-9]+$/).transform(Number).pipe(z.number().int().min(1));
 const listQuery = z.strictObject({
@@ -77,7 +83,24 @@ function mutationError(error: unknown): never {
   throw error;
 }
 
-export function registerStudents(app: FastifyInstance, db: Pool) {
+async function queryStudentReport(db: Pool, facultyId?: string) {
+  const { rows: [result] } = await db.query<ReportDocument>(`
+    SELECT statement_timestamp() AS "generatedAt",
+      (SELECT to_jsonb(f) FROM faculties f WHERE id = $1) AS faculty,
+      count(*)::int AS total,
+      COALESCE(jsonb_agg(jsonb_build_object(
+        'nim', s.nim, 'name', s.name, 'gender', s.gender,
+        'faculty', jsonb_build_object('id', f.id, 'name', f.name),
+        'photoBase64', replace(encode(p.thumbnail, 'base64'), E'\\n', '')
+      ) ORDER BY s.name, s.nim), '[]') AS rows
+    FROM students s ${studentJoins}
+    WHERE $1::uuid IS NULL OR f.id = $1
+  `, [facultyId ?? null]);
+  if (facultyId && !result.faculty) throw new HttpError(404, 'NOT_FOUND', 'Fakultas tidak ditemukan.');
+  return result;
+}
+
+export function registerStudents(app: FastifyInstance, db: Pool, reportPdf: ReportPdfService) {
   app.get('/faculties', async () => {
     const result = await db.query('SELECT id, name FROM faculties ORDER BY name');
     return result.rows;
@@ -262,19 +285,27 @@ export function registerStudents(app: FastifyInstance, db: Pool) {
 
   app.get('/reports/students', async (request) => {
     const { facultyId } = parse(reportQuery, request.query);
-    const { rows: [result] } = await db.query(`
-      SELECT statement_timestamp() AS "generatedAt",
-        (SELECT to_jsonb(f) FROM faculties f WHERE id = $1) AS faculty,
-        count(*)::int AS total,
-        COALESCE(jsonb_agg(jsonb_build_object(
-          'nim', s.nim, 'name', s.name, 'gender', s.gender,
-          'faculty', jsonb_build_object('id', f.id, 'name', f.name),
-          'photoBase64', replace(encode(p.thumbnail, 'base64'), E'\\n', '')
-        ) ORDER BY s.name, s.nim), '[]') AS rows
-      FROM students s ${studentJoins}
-      WHERE $1::uuid IS NULL OR f.id = $1
-    `, [facultyId ?? null]);
-    if (facultyId && !result.faculty) throw new HttpError(404, 'NOT_FOUND', 'Fakultas tidak ditemukan.');
-    return result;
+    const result = await queryStudentReport(db, facultyId);
+    const snapshotId = reportPdf.saveSnapshot(request.staffId, facultyId ?? null, result);
+    return { ...result, snapshotId };
+  });
+
+  app.get('/reports/students/pdf', async (request, reply) => {
+    const { facultyId, snapshotId } = parse(reportPdfQuery, request.query);
+    const cached = snapshotId ? reportPdf.getSnapshot(request.staffId, snapshotId, facultyId ?? null) : undefined;
+    const report = cached ?? await queryStudentReport(db, facultyId);
+    if (!report.total) {
+      throw new HttpError(400, 'EMPTY_REPORT', 'Belum ada data yang bisa dicetak untuk cakupan ini.');
+    }
+    const generatedAt = report.generatedAt as unknown;
+    const isoTimestamp = generatedAt instanceof Date ? generatedAt.toISOString() : String(generatedAt);
+    const pdf = await reportPdf.renderPdf(report);
+    return reply
+      .header('Content-Type', 'application/pdf')
+      .header('Content-Disposition', `attachment; filename="${reportFileName(isoTimestamp)}"`)
+      .header('X-Content-Type-Options', 'nosniff')
+      .header('X-Report-Total', String(report.total))
+      .header('X-Report-Generated-At', isoTimestamp)
+      .send(pdf);
   });
 }

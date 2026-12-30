@@ -1,6 +1,6 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import {
   useEffect,
   useRef,
@@ -193,12 +193,14 @@ export function IconButton({
   onPress,
   inverse = false,
   tone,
+  disabled = false,
 }: {
   name: IconName;
   label: string;
   onPress: () => void;
   inverse?: boolean;
   tone?: ColorTone;
+  disabled?: boolean;
 }) {
   const palette = usePalette();
   const bg = inverse ? palette.panelElevated : palette.surface;
@@ -208,11 +210,13 @@ export function IconButton({
     <ApplePressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       scaleTo={0.92}
       contentStyle={[
         styles.iconButton,
-        { backgroundColor: bg, borderColor: border },
+        { backgroundColor: bg, borderColor: border, opacity: disabled ? 0.45 : 1 },
       ]}
     >
       <AppIcon name={name} size={22} tone={iconTone} />
@@ -635,10 +639,12 @@ export function SegmentedControl<T extends string>({
 export function Heading({
   children,
   back = false,
+  backHref,
   action,
   subtitle,
 }: PropsWithChildren<{
   back?: boolean;
+  backHref?: Href;
   action?: ReactNode;
   subtitle?: string;
 }>) {
@@ -651,7 +657,9 @@ export function Heading({
           <IconButton
             name="arrow-back"
             label="Kembali"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/beranda'))}
+            onPress={() =>
+              router.canGoBack() ? router.back() : router.replace(backHref ?? '/beranda')
+            }
           />
         )}
         <View accessibilityRole="header" style={{ flex: 1, gap: 2 }}>
@@ -666,6 +674,26 @@ export function Heading({
       </View>
       {stacked && <View style={{ alignItems: 'flex-start' }}>{action}</View>}
     </View>
+  );
+}
+
+export function WebRefreshButton({
+  onPress,
+  busy = false,
+  label = 'Muat ulang',
+}: {
+  onPress: () => void;
+  busy?: boolean;
+  label?: string;
+}) {
+  if (Platform.OS !== 'web') return null;
+  return (
+    <IconButton
+      name="refresh"
+      label={label}
+      disabled={busy}
+      onPress={onPress}
+    />
   );
 }
 
@@ -686,11 +714,12 @@ export function Screen({
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const wide = width >= 600;
+  const desktop = width >= 1024;
   const bottomPad = tabInset && !wide ? Math.max(108, 92 + insets.bottom) : 32;
-  const horizontal = width < 360 ? 16 : wide ? 32 : 20;
+  const horizontal = width < 360 ? 16 : desktop ? 36 : wide ? 32 : 20;
   const frame = {
     width: '100%' as const,
-    maxWidth: narrow ? 480 : 880,
+    maxWidth: narrow ? (desktop ? 520 : 480) : desktop ? 1040 : 880,
     paddingHorizontal: horizontal,
   };
   const content = scroll ? (

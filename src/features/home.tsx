@@ -3,12 +3,14 @@ import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   AccessibilityInfo,
+  Platform,
   ScrollView,
   StyleSheet,
   View,
   useWindowDimensions,
 } from 'react-native';
 
+import { AndroidDownloadCard } from '@/components/academic/android-download-card';
 import { AppCredit } from '@/components/academic/app-credit';
 import { ApplePressable, Reveal, SkeletonBlock } from '@/components/academic/motion';
 import { StoredProfileAvatar, StoredStudentAvatar } from '@/components/academic/student-avatar';
@@ -53,7 +55,11 @@ export function Home() {
   const { mode, cycleMode } = useAppearance();
   const { api } = useSession();
   const { width, fontScale } = useWindowDimensions();
-  const [reduced, setReduced] = useState(true);
+  const [reduced, setReduced] = useState(() =>
+    Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : true,
+  );
   const [badGif, setBadGif] = useState(false);
 
   const profile = useQuery({
@@ -75,6 +81,15 @@ export function Home() {
 
   useEffect(() => {
     let active = true;
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const onChange = (event: MediaQueryListEvent) => setReduced(event.matches);
+      media.addEventListener('change', onChange);
+      return () => {
+        active = false;
+        media.removeEventListener('change', onChange);
+      };
+    }
     void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
       if (active) setReduced(value);
     });
@@ -642,6 +657,7 @@ export function Home() {
         </Reveal>
       )}
 
+      <AndroidDownloadCard compact />
       <AppCredit />
     </Screen>
   );

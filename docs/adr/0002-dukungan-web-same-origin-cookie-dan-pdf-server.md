@@ -1,0 +1,10 @@
+# Dukungan Web same-origin, sesi cookie HttpOnly, PDF server, dan unduh APK
+
+**Status** — Keputusan rancangan (melengkapi [ADR 0001](0001-dataset-laporan-dan-pdf-android.md))
+
+Untuk menjadikan aplikasi dapat digunakan secara penuh di komputer, laptop, dan ponsel melalui browser tanpa menambah infrastruktur baru:
+
+1. **Same-origin Web SPA di dalam container API.** Hasil build statis Expo Web (`web.output: "single"`, `dist/`) dibundel ke image `sistem-akademik-api` melalui multi-stage Docker build dan dilayani oleh `@fastify/static` pada rute non-`/api/*` dengan fallback ke `index.html`. Rute Cloudflare Tunnel `expo.bimadev.my.id` yang sudah ada langsung melayani Web sekaligus API.
+2. **Autentikasi hibrida (Cookie `HttpOnly` + Bearer).** Android APK tetap memakai `Authorization: Bearer <token>` di `SecureStore` agar kompatibel dengan rilis yang sudah beredar. Browser meminta transport cookie (`X-Auth-Transport: cookie`) saat login sehingga server menetapkan cookie `ubd_session` (`HttpOnly; SameSite=Lax; Path=/api/v1; Max-Age=43200; Secure` di HTTPS). Permintaan mutasi berbasis cookie wajib menyertakan `X-Requested-With: fetch` dan `Origin` yang cocok (*same-origin* atau `CORS_ALLOWED_ORIGINS`) untuk mencegah CSRF.
+3. **Render PDF A4 di server dengan template bersama.** Alur PDF lokal Android pada ADR 0001 tetap dipertahankan. Untuk unduh PDF satu klik di Web, template HTML A4 dipindahkan ke `shared/report-html.ts` dan dirender oleh Headless Chromium (`playwright-core` + paket sistem `chromium` untuk `amd64`/`arm64`) pada `GET /api/v1/reports/students/pdf`. `GET /api/v1/reports/students` menyertakan `snapshotId` (cache memori berbatas per `staffId`, TTL 10 menit) agar PDF unduhan Web dan pratinjau memakai snapshot yang sama persis.
+4. **Streaming langsung APK Android.** Endpoint publik `GET /api/v1/downloads/android-apk` dan `/meta` melayani berkas `.apk` dari volume lokal (`APK_DOWNLOAD_DIR`) atau melakukan proxy streaming dari GitHub Release terbaru (`GITHUB_APK_REPO` dan opsional `GITHUB_APK_TOKEN`) sehingga pengguna web dapat langsung mengunduh APK tanpa login GitHub.

@@ -1,6 +1,8 @@
 import { strict as assert } from 'node:assert';
-import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { after, before, test } from 'node:test';
 
@@ -437,4 +439,234 @@ test('QA-23 — profil petugas, foto, ubah kata sandi, dan pencabutan sesi peran
   assert.equal((await call('POST', '/auth/login', {
     username: profileUser, password: nextPassword,
   })).statusCode, 200);
+});
+
+test('QA-25, QA-26, QA-27 — cookie HttpOnly + CSRF, CORS, SPA fallback, PDF Chromium, dan unduh APK', options, async () => {
+  const tempRoot = await mkdtemp(join(tmpdir(), 'ubd-web-qa-'));
+  const webDir = join(tempRoot, 'dist');
+  const apkDir = join(tempRoot, 'apks');
+  const emptyApkDir = join(tempRoot, 'empty-apks');
+  await mkdir(join(webDir, '_expo/static'), { recursive: true });
+  await mkdir(apkDir, { recursive: true });
+  await mkdir(emptyApkDir, { recursive: true });
+  await writeFile(join(webDir, 'index.html'), '<!doctype html><html><body>UBD SPA</body></html>');
+  await writeFile(join(webDir, '_expo/static/app.js'), 'console.log("ok");');
+  await writeFile(join(webDir, 'manifest.json'), JSON.stringify({ short_name: 'Akademik UBD' }));
+
+  const fakeApk = Buffer.from('PK\x03\x04fake-android-apk-payload');
+  const expectedSha = createHash('sha256').update(fakeApk).digest('hex');
+  await writeFile(join(apkDir, 'Akademik-UBD-v0.4.0.apk'), fakeApk);
+  await writeFile(join(apkDir, 'Akademik-UBD-v0.4.0.apk.sha256'), `${expectedSha}  Akademik-UBD-v0.4.0.apk\n`);
+
+  const webApp = await createApp(receiver, false, {
+    webDistDir: webDir,
+    apkDownloadDir: apkDir,
+    githubApkRepo: 'none',
+    corsAllowedOrigins: ['https://allowed.example'],
+  });
+  const emptyApkApp = await createApp(receiver, false, {
+    apkDownloadDir: emptyApkDir,
+    githubApkRepo: 'none',
+  });
+
+  try {
+    // 1. Static SPA, deep-link fallback, caching headers, and JSON 404 for unknown API routes.
+    const rootRes = await webApp.inject({ method: 'GET', url: '/' });
+    assert.equal(rootRes.statusCode, 200);
+    assert.match(String(rootRes.headers['content-type']), /text\/html/i);
+    assert.match(rootRes.body, /UBD SPA/);
+    assert.equal(rootRes.headers['x-content-type-options'], 'nosniff');
+
+    const deepLink = await webApp.inject({ method: 'GET', url: '/mahasiswa/12345' });
+    assert.equal(deepLink.statusCode, 200);
+    assert.match(deepLink.body, /UBD SPA/);
+    assert.equal(deepLink.headers['cache-control'], 'no-cache');
+
+    const assetRes = await webApp.inject({ method: 'GET', url: '/_expo/static/app.js' });
+    assert.equal(assetRes.statusCode, 200);
+    assert.match(String(assetRes.headers['cache-control']), /immutable/);
+
+    const missingAsset = await webApp.inject({ method: 'GET', url: '/missing.js' });
+    assert.equal(missingAsset.statusCode, 404);
+
+    const missingApi = await webApp.inject({ method: 'GET', url: `${prefix}/tidak-ada` });
+    assert.equal(missingApi.statusCode, 404);
+    assert.equal(missingApi.json().code, 'NOT_FOUND');
+
+    // 2. CORS allowlist & credentials.
+    const corsOk = await webApp.inject({
+      method: 'OPTIONS',
+      url: `${prefix}/auth/login`,
+      headers: {
+        origin: 'https://allowed.example',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type,x-auth-transport,x-requested-with',
+      },
+    });
+    assert.equal(corsOk.statusCode, 204);
+    assert.equal(corsOk.headers['access-control-allow-origin'], 'https://allowed.example');
+    assert.equal(corsOk.headers['access-control-allow-credentials'], 'true');
+
+    const corsDenied = await webApp.inject({
+      method: 'OPTIONS',
+      url: `${prefix}/auth/login`,
+      headers: {
+        origin: 'https://evil.example',
+        'access-control-request-method': 'POST',
+      },
+    });
+    assert.equal(corsDenied.headers['access-control-allow-origin'], undefined);
+
+    // 3. HttpOnly cookie auth + CSRF defense.
+    const cookieLogin = await webApp.inject({
+      method: 'POST',
+      url: `${prefix}/auth/login`,
+      headers: { 'x-auth-transport': 'cookie' },
+      payload: { username, password },
+    });
+    assert.equal(cookieLogin.statusCode, 200);
+    assert.equal(cookieLogin.json().token, undefined);
+    const setCookie = String(cookieLogin.headers['set-cookie']);
+    assert.match(setCookie, /ubd_session=/);
+    assert.match(setCookie, /HttpOnly/i);
+    assert.match(setCookie, /SameSite=Lax/i);
+    const cookieHeader = setCookie.split(';')[0];
+
+    const sessionCheck = await webApp.inject({
+      method: 'GET',
+      url: `${prefix}/auth/session`,
+      headers: { cookie: cookieHeader },
+    });
+    assert.equal(sessionCheck.statusCode, 204);
+
+    // Missing CSRF header rejected.
+    const csrfMissing = await webApp.inject({
+      method: 'POST',
+      url: `${prefix}/auth/logout`,
+      headers: { cookie: cookieHeader },
+    });
+    assert.equal(csrfMissing.statusCode, 403);
+    assert.equal(csrfMissing.json().code, 'CSRF_FORBIDDEN');
+
+    // Foreign Origin rejected even with X-Requested-With.
+    const csrfOrigin = await webApp.inject({
+      method: 'POST',
+      url: `${prefix}/auth/logout`,
+      headers: {
+        cookie: cookieHeader,
+        'x-requested-with': 'fetch',
+        origin: 'https://evil.example',
+      },
+    });
+    assert.equal(csrfOrigin.statusCode, 403);
+    assert.equal(csrfOrigin.json().code, 'CSRF_FORBIDDEN');
+
+    // 4. Report snapshotId & server-side Chromium PDF generation.
+    const previewRes = await webApp.inject({
+      method: 'GET',
+      url: `${prefix}/reports/students`,
+      headers: { cookie: cookieHeader },
+    });
+    assert.equal(previewRes.statusCode, 200);
+    const preview = previewRes.json();
+    assert.ok(preview.snapshotId);
+    assert.ok(preview.total > 0);
+
+    // Add a new faculty with 0 students to test EMPTY_REPORT.
+    const emptyFaculty = (await webApp.inject({
+      method: 'POST',
+      url: `${prefix}/faculties`,
+      headers: { cookie: cookieHeader, 'x-requested-with': 'fetch' },
+      payload: { name: 'Fakultas Kosong PDF' },
+    })).json();
+    const emptyPdf = await webApp.inject({
+      method: 'GET',
+      url: `${prefix}/reports/students/pdf?facultyId=${emptyFaculty.id}`,
+      headers: { cookie: cookieHeader },
+    });
+    assert.equal(emptyPdf.statusCode, 400);
+    assert.equal(emptyPdf.json().code, 'EMPTY_REPORT');
+
+    // Add one student AFTER preview and verify PDF using preview.snapshotId keeps original total.
+    await webApp.inject({
+      method: 'POST',
+      url: `${prefix}/students`,
+      headers: { cookie: cookieHeader, 'x-requested-with': 'fetch' },
+      payload: {
+        nim: '002026888999',
+        name: 'Setelah Snapshot',
+        gender: 'WANITA',
+        facultyId: emptyFaculty.id,
+      },
+    });
+
+    const pdfRes = await webApp.inject({
+      method: 'GET',
+      url: `${prefix}/reports/students/pdf?snapshotId=${preview.snapshotId}`,
+      headers: { cookie: cookieHeader },
+    });
+    assert.equal(pdfRes.statusCode, 200);
+    assert.match(String(pdfRes.headers['content-type']), /application\/pdf/i);
+    assert.match(String(pdfRes.headers['content-disposition']), /attachment; filename="Laporan-Mahasiswa-/);
+    assert.equal(pdfRes.headers['x-report-total'], String(preview.total));
+    assert.equal(pdfRes.rawPayload.subarray(0, 5).toString('utf8'), '%PDF-');
+
+    // Cross-staff snapshotId must not leak cached snapshot to another staff user.
+    const otherLogin = await webApp.inject({
+      method: 'POST',
+      url: `${prefix}/auth/login`,
+      payload: { username: 'petugas.qa2', password },
+    });
+    const otherToken = otherLogin.json().token as string;
+    const otherPdf = await webApp.inject({
+      method: 'GET',
+      url: `${prefix}/reports/students/pdf?snapshotId=${preview.snapshotId}`,
+      headers: { authorization: `Bearer ${otherToken}` },
+    });
+    assert.equal(otherPdf.statusCode, 200);
+    assert.equal(otherPdf.headers['x-report-total'], String(preview.total + 1));
+
+    // 5. Logout revokes session and clears cookie.
+    const logoutRes = await webApp.inject({
+      method: 'POST',
+      url: `${prefix}/auth/logout`,
+      headers: { cookie: cookieHeader, 'x-requested-with': 'fetch' },
+    });
+    assert.equal(logoutRes.statusCode, 204);
+    assert.match(String(logoutRes.headers['set-cookie']), /ubd_session=;/);
+    const afterLogout = await webApp.inject({
+      method: 'GET',
+      url: `${prefix}/auth/session`,
+      headers: { cookie: cookieHeader },
+    });
+    assert.equal(afterLogout.statusCode, 401);
+
+    // 6. APK direct download endpoint (local file + unavailable fallback).
+    const metaRes = await webApp.inject({ method: 'GET', url: `${prefix}/downloads/android-apk/meta` });
+    assert.equal(metaRes.statusCode, 200);
+    const meta = metaRes.json();
+    assert.equal(meta.available, true);
+    assert.equal(meta.version, 'v0.4.0');
+    assert.equal(meta.fileName, 'Akademik-UBD-v0.4.0.apk');
+    assert.equal(meta.sha256, expectedSha);
+    assert.equal(meta.sizeBytes, fakeApk.length);
+
+    const apkRes = await webApp.inject({ method: 'GET', url: `${prefix}/downloads/android-apk` });
+    assert.equal(apkRes.statusCode, 200);
+    assert.equal(apkRes.headers['content-type'], 'application/vnd.android.package-archive');
+    assert.match(String(apkRes.headers['content-disposition']), /Akademik-UBD-v0\.4\.0\.apk/);
+    assert.ok(apkRes.rawPayload.equals(fakeApk));
+
+    const noMeta = await emptyApkApp.inject({ method: 'GET', url: `${prefix}/downloads/android-apk/meta` });
+    assert.equal(noMeta.statusCode, 200);
+    assert.deepEqual(noMeta.json(), { available: false });
+
+    const noApk = await emptyApkApp.inject({ method: 'GET', url: `${prefix}/downloads/android-apk` });
+    assert.equal(noApk.statusCode, 404);
+    assert.equal(noApk.json().code, 'APK_UNAVAILABLE');
+  } finally {
+    await webApp.close();
+    await emptyApkApp.close();
+    await rm(tempRoot, { recursive: true, force: true });
+  }
 });

@@ -40,6 +40,11 @@ services:
       DATABASE_URL: 'socket://ubd_academic_runtime:${RUNTIME_PASSWORD}@localhost/var/run/postgresql?db=ubd_academic'
       # Docker's local gateway and the optional existing Docker connector.
       TRUST_PROXY_ADDRESS: '172.31.253.1,172.31.253.14'
+      APK_DOWNLOAD_DIR: /var/lib/akademik/downloads
+      GITHUB_APK_REPO: ${GITHUB_APK_REPO:-bimadevs/sistem-akademik}
+      GITHUB_APK_TOKEN: ${GITHUB_APK_TOKEN:-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+    shm_size: '256mb'
     ports:
       - target: 3001
         published: "${API_HOST_PORT:-43001}"

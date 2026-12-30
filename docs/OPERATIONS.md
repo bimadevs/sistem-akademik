@@ -13,6 +13,13 @@
 | `DATABASE_URL` | Backend | Koneksi runtime berhak minimum. Diberikan melalui lingkungan server. |
 | `MIGRATION_DATABASE_URL` | Proses migrasi | Koneksi dengan izin perubahan skema yang dipakai saat deployment. |
 | `DATABASE_CA_CERT` | Runtime dan migrasi | Sertifikat CA bila penyedia PostgreSQL memakai CA yang tidak ada dalam daftar tepercaya Node.js. |
+| `CORS_ALLOWED_ORIGINS` | Backend (opsional) | Daftar origin yang diizinkan (dipisah koma) untuk akses Web lintas origin dengan cookie. Pada non-production, loopback (`localhost` / `127.0.0.1`) diizinkan otomatis. |
+| `WEB_DIST_DIR` | Backend (opsional) | Lokasi hasil build statis Expo Web (`dist/`). Default `/app/web-dist` di Docker atau `../../dist` di lokal. |
+| `CHROMIUM_EXECUTABLE_PATH` | Backend (opsional) | Path binary Chromium/Chrome untuk render PDF laporan server. Default `/usr/bin/chromium` di Docker. |
+| `REPORT_EMBLEM_PATH` | Backend (opsional) | Path logo `ubd-emblem.png` yang disematkan pada PDF laporan server. |
+| `APK_DOWNLOAD_DIR` | Backend (opsional) | Folder lokal server berisi berkas `*.apk` (dan opsional `*.apk.sha256`) untuk unduhan langsung di Web. |
+| `GITHUB_APK_REPO` | Backend (opsional) | Repositori GitHub sumber rilis APK terbaru (default `bimadevs/sistem-akademik`; kosongkan atau isi `none` untuk menonaktifkan). |
+| `GITHUB_APK_TOKEN` | Backend (opsional) | Token GitHub (`contents: read`) bila repositori APK bersifat privat agar server dapat mengalirkan aset langsung ke pengguna Web. |
 
 ## Deploy dengan Docker dan Cloudflare Tunnel
 
@@ -76,11 +83,13 @@ Untuk konektor Docker tersebut, isi Service URL di Cloudflare dengan **`http://a
 
 Jika Cloudflare mengembalikan **502**, periksa Service URL dan pastikan API sehat dengan `docker compose ps` serta `docker compose logs --tail=80 api`. Jika muncul **1033**, periksa apakah konektor tunnel yang Anda kelola sedang berjalan. Jika rute dikelola melalui file `config.yml` Cloudflare, isi `service` untuk hostname yang sama dengan Service URL di atas.
 
-### 4. Masuk dari HP
+### 4. Akses dari Web dan HP
 
 1. Buat kode pendaftaran dengan `docker compose exec api node src/operations.ts invite`. Simpan kodenya secara privat.
-2. Di komputer yang menjalankan Expo, ubah `.env.local` menjadi `EXPO_PUBLIC_API_URL=https://expo.bimadev.my.id/api/v1` untuk baris URL API, lalu pilih **Reload** di Expo Go. Untuk APK demo, gunakan URL yang sama pada input `api_url` di workflow **Build Android demo APK**.
-3. Di HP, buka **Daftar**, masukkan kode, buat nama pengguna dan sandi, lalu masuk. Database baru dimulai tanpa akun dan tanpa data mahasiswa.
+2. **Web:** Buka `https://expo.bimadev.my.id/` langsung di browser komputer, laptop, atau HP. Container `api` yang sama melayani antarmuka Web statis sekaligus endpoint `/api/v1/*`.
+3. **Pengembangan Web lokal:** Jalankan API lokal di port `3001`, lalu jalankan `npm run web` di root proyek.
+4. **HP Android:** Di komputer yang menjalankan Expo, ubah `.env.local` menjadi `EXPO_PUBLIC_API_URL=https://expo.bimadev.my.id/api/v1` untuk baris URL API, lalu pilih **Reload** di Expo Go. Untuk APK demo, gunakan URL yang sama pada input `api_url` di workflow **Build Android demo APK**.
+5. Di Web atau HP, buka **Daftar**, masukkan kode, buat nama pengguna dan sandi, lalu masuk. Database baru dimulai tanpa akun dan tanpa data mahasiswa.
 
 ### Pembaruan dan cadangan
 

@@ -1,13 +1,13 @@
 # PRD — Aplikasi Pendataan Mahasiswa UBD
 
 **Versi 1.0 · Baseline untuk implementasi**  
-**Platform** Android · **Bahasa antarmuka** Indonesia · **Konteks** tugas kuliah
+**Platform** Android & Web (browser desktop/mobile) · **Bahasa antarmuka** Indonesia · **Konteks** tugas kuliah
 
 ## Sasaran
 
 Petugas memerlukan satu alur dari pencatatan identitas mahasiswa sampai laporan yang bisa diserahkan. Aplikasi membuktikan alur itu melalui Android dan PostgreSQL, mulai dari basis data tanpa data mahasiswa. Dosen dapat menilai kesesuaian dengan tiga referensi melalui skenario demonstrasi yang dapat diulang.
 
-Rilis berhasil jika petugas dapat mendaftar dari undangan, mencatat mahasiswa, menemukan catatan setelah aplikasi dibuka kembali, menavigasi enam fitur beranda, dan mencetak atau menyimpan laporan PDF. Demo memakai data fiktif.
+Rilis berhasil jika petugas dapat mendaftar dari undangan, mencatat mahasiswa, menemukan catatan setelah aplikasi dibuka kembali, menavigasi enam fitur beranda, dan mencetak, menyimpan, atau mengunduh laporan PDF melalui aplikasi Android maupun browser. Demo memakai data fiktif.
 
 ## Pengguna dan wewenang
 
@@ -37,6 +37,9 @@ Rilis berhasil jika petugas dapat mendaftar dari undangan, mencatat mahasiswa, m
 | FR-13 | Identitas dan distribusi versi | Masuk dan Beranda menampilkan versi build serta kredit Build by BimaDev yang membuka situs pengembang. APK bertanda tangan dapat diunduh dari GitHub Release oleh pengguna yang memiliki akses. |
 | FR-14 | Profil petugas | Petugas dapat membuka halaman Profil dari avatar di header Beranda untuk mengubah nama tampilan (terpisah dari nama pengguna login), mengunggah atau menghapus foto profil, mengganti kata sandi (wajib kata sandi saat ini, minimal 6 karakter, mencabut sesi perangkat lain), mengatur tema tampilan, serta keluar dari aplikasi. |
 | FR-15 | Navigasi tombol Kembali Android | Tombol Back perangkat Android menutup layar stack terlebih dahulu, mengikuti riwayat tab bawah (`Laporan` → `Mahasiswa` → `Beranda`), lalu meminta ketukan kedua (*Tekan sekali lagi untuk keluar*) pada tab akar sebelum menutup aplikasi. |
+| FR-16 | Dukungan multi-platform Web (SPA) | Seluruh fitur inti (autentikasi, beranda, mahasiswa, foto, fakultas, kartu, riwayat, statistik, profil, dan laporan) tersedia melalui browser komputer, laptop, dan ponsel secara *same-origin* di balik domain API (`https://expo.bimadev.my.id/`). Sesi browser menggunakan cookie `HttpOnly; SameSite=Lax` yang tahan refresh dan terlindung dari CSRF. |
+| FR-17 | Unduh PDF 1-klik & cetak di Web | Pada browser, petugas dapat mengunduh file `.pdf` A4 secara langsung satu klik dari backend (memakai template A4 dan snapshot yang sama dengan pratinjau) maupun mencetak langsung lewat dialog cetak browser dari dokumen A4 terisolasi. |
+| FR-18 | PWA dasar & unduh langsung APK di Web | Versi Web menyediakan manifest aplikasi (`manifest.json` + ikon) untuk pemasangan *Add to Home Screen / Install App*. Khusus pada antarmuka Web (halaman Masuk, Beranda, dan Profil), tersedia kartu **Unduh Aplikasi Android (APK)** yang langsung mengunduh berkas `.apk` dari server (`/api/v1/downloads/android-apk`) bila berkas tersedia. |
 
 Cakupan akademik rilis pertama adalah pendataan mahasiswa dan pelaporan. Kartu merupakan tampilan referensi bagi petugas. Jadwal, nilai, prestasi, dan pembayaran berada di luar cakupan.
 

@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { AndroidDownloadCard } from '@/components/academic/android-download-card';
 import { AppCredit } from '@/components/academic/app-credit';
 import { Reveal } from '@/components/academic/motion';
 import {
@@ -57,7 +58,7 @@ export function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
 
   return (
     <Screen narrow keyboard>
-      {register && <Heading back>Daftar petugas</Heading>}
+      {register && <Heading back backHref="/masuk">Daftar petugas</Heading>}
       <IdentityPanel style={{ paddingVertical: 26, gap: 18 }}>
         <Brand inverse compact={register} />
         <View style={{ gap: 8, maxWidth: 320 }}>
@@ -139,6 +140,7 @@ export function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
             icon="person-add"
             onPress={() => router.push('/daftar')}
           />
+          <AndroidDownloadCard compact />
           <AppCredit />
         </Reveal>
       )}

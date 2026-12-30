@@ -14,7 +14,12 @@ declare module 'fastify' {
   }
 }
 
+export const SESSION_COOKIE = 'ubd_session';
+const SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
 const windowMs = 10 * 60 * 1000;
+const TOKEN_PATTERN = /^[a-zA-Z0-9_-]{43}$/;
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 const username = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,32}$/, 'Gunakan 3–32 huruf, angka, titik, garis bawah, atau tanda hubung.');
 const loginFields = z.strictObject({
   username: z.string().trim().toLowerCase().min(1).max(32),
@@ -25,6 +30,26 @@ const registerFields = z.strictObject({
   password: z.string().min(6, 'Kata sandi minimal 6 karakter.').max(128),
   invitationCode: z.string().trim().min(1).max(128),
 });
+
+export type OriginMatcher = (origin: string, request?: FastifyRequest) => boolean;
+
+function isSecureRequest(request: FastifyRequest) {
+  const forwardedProto = String(request.headers['x-forwarded-proto'] ?? '').split(',')[0].trim().toLowerCase();
+  return request.protocol === 'https' || forwardedProto === 'https';
+}
+
+function cookieBaseOptions(request: FastifyRequest) {
+  return {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    path: '/api/v1',
+    secure: isSecureRequest(request),
+  };
+}
+
+function clearSessionCookie(reply: FastifyReply, request: FastifyRequest) {
+  reply.clearCookie(SESSION_COOKIE, cookieBaseOptions(request));
+}
 
 export function createRateLimiter(app: FastifyInstance) {
   const attempts = new Map<string, { count: number; expiresAt: number }>();
@@ -121,34 +146,73 @@ export async function registerAuth(app: FastifyInstance, db: Pool) {
       "INSERT INTO staff_sessions (id, staff_id, token_digest, expires_at) VALUES ($1, $2, $3, now() + interval '12 hours') RETURNING expires_at AS \"expiresAt\"",
       [randomUUID(), account.id, digest(token)],
     );
+    const useCookie = String(request.headers['x-auth-transport'] ?? '').toLowerCase() === 'cookie';
+    if (useCookie) {
+      reply.setCookie(SESSION_COOKIE, token, {
+        ...cookieBaseOptions(request),
+        maxAge: SESSION_MAX_AGE_SECONDS,
+      });
+      return { expiresAt: session.expiresAt };
+    }
     return { token, expiresAt: session.expiresAt };
   });
 }
 
-function sessionDigest(request: FastifyRequest) {
-  const token = request.headers.authorization?.match(/^Bearer ([a-zA-Z0-9_-]{43})$/i)?.[1];
-  if (!token) throw new HttpError(401, 'UNAUTHENTICATED', 'Masuk untuk melanjutkan.');
-  return digest(token);
+function extractSession(request: FastifyRequest): { tokenDigest: Buffer; via: 'bearer' | 'cookie' } | null {
+  const bearer = request.headers.authorization?.match(/^Bearer ([a-zA-Z0-9_-]{43})$/i)?.[1];
+  if (bearer) return { tokenDigest: digest(bearer), via: 'bearer' };
+  const cookieToken = request.cookies?.[SESSION_COOKIE];
+  if (cookieToken && TOKEN_PATTERN.test(cookieToken)) {
+    return { tokenDigest: digest(cookieToken), via: 'cookie' };
+  }
+  return null;
 }
 
-export async function protectedRoutes(app: FastifyInstance, db: Pool) {
+function isSameOrigin(origin: string, request: FastifyRequest) {
+  const host = request.headers['x-forwarded-host']
+    ? String(request.headers['x-forwarded-host']).split(',')[0].trim()
+    : request.headers.host;
+  if (!host) return false;
+  const proto = isSecureRequest(request) ? 'https' : 'http';
+  return origin === `${proto}://${host}`;
+}
+
+export async function protectedRoutes(app: FastifyInstance, db: Pool, isOriginAllowed: OriginMatcher) {
   app.decorateRequest('staffId', '');
   app.decorateRequest('sessionTokenDigest', null as unknown as Buffer);
-  app.addHook('onRequest', async (request) => {
-    const tokenDigest = sessionDigest(request);
+  app.addHook('onRequest', async (request, reply) => {
+    const auth = extractSession(request);
+    if (!auth) {
+      if (request.cookies?.[SESSION_COOKIE]) clearSessionCookie(reply, request);
+      throw new HttpError(401, 'UNAUTHENTICATED', 'Masuk untuk melanjutkan.');
+    }
+    if (auth.via === 'cookie' && !SAFE_METHODS.has(request.method)) {
+      const requestedWith = String(request.headers['x-requested-with'] ?? '').toLowerCase();
+      const origin = typeof request.headers.origin === 'string' ? request.headers.origin : undefined;
+      if (requestedWith !== 'fetch') {
+        throw new HttpError(403, 'CSRF_FORBIDDEN', 'Permintaan lintas situs ditolak.');
+      }
+      if (origin && !isSameOrigin(origin, request) && !isOriginAllowed(origin, request)) {
+        throw new HttpError(403, 'CSRF_FORBIDDEN', 'Permintaan lintas situs ditolak.');
+      }
+    }
     const { rows: [session] } = await db.query<{ staff_id: string }>(
       'SELECT staff_id FROM staff_sessions WHERE token_digest = $1 AND revoked_at IS NULL AND expires_at > now()',
-      [tokenDigest],
+      [auth.tokenDigest],
     );
-    if (!session) throw new HttpError(401, 'UNAUTHENTICATED', 'Sesi berakhir. Masuk kembali.');
+    if (!session) {
+      if (auth.via === 'cookie') clearSessionCookie(reply, request);
+      throw new HttpError(401, 'UNAUTHENTICATED', 'Sesi berakhir. Masuk kembali.');
+    }
     request.staffId = session.staff_id;
-    request.sessionTokenDigest = tokenDigest;
+    request.sessionTokenDigest = auth.tokenDigest;
   });
 
   app.get('/auth/session', async (_request, reply) => reply.code(204).send());
   app.post('/auth/logout', async (request, reply) => {
     await db.query('UPDATE staff_sessions SET revoked_at = now() WHERE token_digest = $1 AND revoked_at IS NULL',
       [request.sessionTokenDigest]);
+    clearSessionCookie(reply, request);
     return reply.code(204).send();
   });
 }

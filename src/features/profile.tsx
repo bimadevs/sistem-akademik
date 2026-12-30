@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { AndroidDownloadCard } from '@/components/academic/android-download-card';
+import { useConfirm } from '@/components/academic/confirm-dialog';
 import { ApplePressable, Reveal, SkeletonBlock } from '@/components/academic/motion';
 import { StoredProfileAvatar } from '@/components/academic/student-avatar';
 import { useAppearance, usePalette, type AppearanceMode } from '@/components/academic/theme';
@@ -35,6 +37,7 @@ export function ProfileScreen() {
   const palette = usePalette();
   const queryClient = useQueryClient();
   const { api, signOut } = useSession();
+  const confirm = useConfirm();
   const { mode, setMode } = useAppearance();
 
   const profileQuery = useQuery({
@@ -105,14 +108,15 @@ export function ProfileScreen() {
 
   function confirmRemovePhoto() {
     if (photoBusy) return;
-    Alert.alert(
-      'Hapus foto profil?',
-      'Inisial nama Anda akan ditampilkan sebagai pengganti foto.',
-      [
-        { text: 'Batal', style: 'cancel' },
-        { text: 'Hapus', style: 'destructive', onPress: () => void applyPhoto(null) },
-      ],
-    );
+    void confirm({
+      title: 'Hapus foto profil?',
+      message: 'Inisial nama Anda akan ditampilkan sebagai pengganti foto.',
+      cancelLabel: 'Batal',
+      confirmLabel: 'Hapus',
+      destructive: true,
+    }).then((accepted) => {
+      if (accepted) void applyPhoto(null);
+    });
   }
 
   async function saveName() {
@@ -204,14 +208,15 @@ export function ProfileScreen() {
 
   function confirmSignOut() {
     if (signingOut) return;
-    Alert.alert(
-      'Keluar dari aplikasi?',
-      'Masuk kembali untuk membuka data mahasiswa.',
-      [
-        { text: 'Batal', style: 'cancel' },
-        { text: 'Keluar', style: 'destructive', onPress: () => void leave() },
-      ],
-    );
+    void confirm({
+      title: 'Keluar dari aplikasi?',
+      message: 'Masuk kembali untuk membuka data mahasiswa.',
+      cancelLabel: 'Batal',
+      confirmLabel: 'Keluar',
+      destructive: true,
+    }).then((accepted) => {
+      if (accepted) void leave();
+    });
   }
 
   return (
@@ -470,6 +475,7 @@ export function ProfileScreen() {
               />
             </Surface>
           </Reveal>
+          <AndroidDownloadCard compact />
         </View>
       )}
     </Screen>

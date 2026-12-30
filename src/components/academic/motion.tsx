@@ -1,5 +1,6 @@
-import { useEffect, type PropsWithChildren } from 'react';
+import { useEffect, useRef, type PropsWithChildren } from 'react';
 import {
+  Platform,
   Pressable,
   StyleSheet,
   type PressableProps,
@@ -67,11 +68,14 @@ export function ApplePressable({
   disabled,
   onPressIn,
   onPressOut,
+  onHoverIn,
+  onHoverOut,
   ...rest
 }: ApplePressableProps) {
   const dark = useIsDark();
   const scale = useSharedValue(1);
   const highlight = useSharedValue(0);
+  const hovered = useRef(false);
 
   const flatStyle = StyleSheet.flatten(contentStyle);
   const resolvedRadius = highlightRadius ?? (typeof flatStyle?.borderRadius === 'number' ? flatStyle.borderRadius : 0);
@@ -103,14 +107,35 @@ export function ApplePressable({
         }
         onPressIn?.(event);
       }}
+      onHoverIn={(event) => {
+        if (Platform.OS === 'web' && !disabled) {
+          hovered.current = true;
+          if (highlightTone !== 'none') {
+            highlight.set(withTiming(0.55, { duration: 120, reduceMotion: ReduceMotion.System }));
+          }
+        }
+        onHoverIn?.(event);
+      }}
+      onHoverOut={(event) => {
+        hovered.current = false;
+        if (Platform.OS === 'web' && highlightTone !== 'none') {
+          highlight.set(withTiming(0, { duration: 180, reduceMotion: ReduceMotion.System }));
+        }
+        onHoverOut?.(event);
+      }}
       onPressOut={(event) => {
         scale.set(withSpring(1, pressSpring));
         if (highlightTone !== 'none') {
-          highlight.set(withTiming(0, { duration: 220, reduceMotion: ReduceMotion.System }));
+          highlight.set(withTiming(hovered.current ? 0.55 : 0, { duration: 220, reduceMotion: ReduceMotion.System }));
         }
         onPressOut?.(event);
       }}
-      style={style}
+      style={[
+        Platform.OS === 'web'
+          ? ({ cursor: disabled ? 'default' : 'pointer' } as unknown as ViewStyle)
+          : undefined,
+        style,
+      ]}
     >
       {(state) => (
         <Animated.View style={[contentStyle, animatedStyle]}>

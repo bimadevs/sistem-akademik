@@ -44,3 +44,13 @@ Respons pencarian atau filter yang terlambat tidak boleh menimpa hasil yang lebi
 Formulir Tambah dan Ubah menampilkan pratinjau foto opsional dengan **Pilih foto**, **Ganti foto**, dan **Hapus foto** sesuai keadaan. Pemilih galeri yang dibatalkan mempertahankan draf. Foto berubah di server ketika **Simpan** berhasil. Perubahan foto ikut pemeriksaan draf dan revisi. Jika berkas tidak dapat dibaca atau penyimpanan gagal, tampilkan pesan dan pertahankan isian. Daftar, riwayat, pemilih Kartu, detail, dan kartu menampilkan foto atau siluet profil. Foto yang gagal dimuat dapat dicoba ulang melalui penyegaran. Pratinjau laporan dan PDF selalu memperlihatkan foto kecil atau siluet dari snapshot yang sama.
 
 Pada layar Masuk dan Beranda, tampilkan versi dari manifest build dan tautan **Build by BimaDev** di bawah konten utama. Kredit membuka situs pengembang di peramban perangkat.
+
+## Perilaku khusus Web (desktop, laptop, dan browser mobile)
+
+- **Tata letak responsif:** Layar `>= 600px` memakai *navigation rail* di sisi kiri. Pada layar desktop lebar (`>= 1024px`), lebar konten diperluas hingga `1040px` (`520px` untuk formulir sempit).
+- **Dialog konfirmasi & pintasan:** Seluruh dialog `Alert.alert` (hapus foto profil, keluar, buang perubahan draf, peringatan sedang menyimpan, dan gagal memuat data terbaru) menggunakan modal konfirmasi bergaya sesuai tema aplikasi yang mendukung klik latar belakang dan tombol `Escape`. `BottomSheet` juga ditutup dengan `Escape`.
+- **Perlindungan draf & judul tab:** Menutup atau memuat ulang tab browser saat formulir mahasiswa memiliki perubahan belum tersimpan memicu peringatan `beforeunload`. Setiap rute memperbarui judul tab browser (`<Halaman> — Akademik UBD`).
+- **Penyegaran & kursor:** Elemen interaktif menampilkan kursor pointer dan sorotan hover halus. Daftar mahasiswa, fakultas, statistik, dan laporan menampilkan tombol **Muat ulang** di Web sebagai pengganti *pull-to-refresh*.
+- **Laporan Web:** Bilah tindakan bawah langsung menampilkan **Unduh PDF** (unduh 1-klik dari `/api/v1/reports/students/pdf`) dan **Cetak** (dokumen A4 terisolasi dalam `iframe`).
+- **PWA dasar & unduh APK:** Web menyediakan `manifest.json` dan ikon `192×192` / `512×512`. Khusus di Web (halaman Masuk, Beranda, dan Profil), kartu **Unduh Aplikasi Android (APK)** tampil otomatis bila berkas APK tersedia pada server.
+- **Pengurangan gerakan:** Banner GIF di Web mengikuti `prefers-reduced-motion: reduce` pada browser maupun OS.

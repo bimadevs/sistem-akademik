@@ -6,17 +6,23 @@
 flowchart LR
     OP[Pengelola teknis] --> CLI[Perintah backend]
     User[Petugas] --> APP[Android · Expo Router]
-    APP -->|REST JSON · HTTPS production| API[Backend API · TypeScript]
+    WebUser[Petugas · Browser] -->|HTTPS same-origin| CF[Cloudflare Tunnel]
+    APP -->|REST JSON · Bearer token| CF
+    CF --> API[Backend API · Fastify + Web SPA]
     APP --> STORE[Penyimpanan token perangkat]
     APP --> PDF[PDF lokal · cetak atau bagikan]
+    API -->|Static dist/| SPA[Web SPA · Expo Router]
+    API -->|Chromium A4 PDF| SPDF[Render PDF server]
+    API -->|APK lokal / proxy rilis| APK[Unduh langsung APK]
     CLI --> DB[(PostgreSQL)]
     API --> DB
 ```
 
 | Komponen | Tanggung jawab |
 | --- | --- |
-| Android | Alur layar, pemilih galeri, pratinjau foto, umpan balik validasi, pemanggilan API, penyimpanan token, GIF lokal, dan render PDF dari data yang telah dimuat. |
-| Backend tunggal | Autentikasi, otorisasi, validasi otoritatif, normalisasi JPEG, transaksi, query, agregasi, dan dataset laporan. |
+| Android | Alur layar, pemilih galeri, pratinjau foto, umpan balik validasi, pemanggilan API (Bearer), penyimpanan token, GIF lokal, dan render PDF dari data yang telah dimuat. |
+| Web SPA (Expo Web) | Antarmuka browser desktop/laptop/mobile yang dibundel statis (`dist/`), dilayani *same-origin* oleh Fastify, memakai cookie `HttpOnly` + header CSRF, modal konfirmasi, unduh PDF 1-klik, cetak iframe A4, PWA dasar, dan kartu unduh APK. |
+| Backend tunggal | Autentikasi hibrida (Bearer & Cookie `HttpOnly` + CSRF), otorisasi, validasi otoritatif, normalisasi JPEG, transaksi, query, agregasi, dataset & render PDF laporan (Headless Chromium), penyajian Web SPA, dan streaming APK Android. |
 | PostgreSQL | Sumber data otoritatif, relasi fakultas, batasan unik, konsistensi transaksi, foto privat, dan persistensi sesi. |
 | Perintah operasional | Migrasi, pemuatan fakultas, penerbitan undangan, dan seed fiktif untuk demo. |
 
@@ -36,8 +42,8 @@ Usulan teknis backend adalah satu proses Node.js LTS dengan Fastify, driver `pg`
 ## Batas kepercayaan
 
 1. Backend memvalidasi input perangkat dan memeriksa sesi pada setiap rute privat. Proteksi rute pada Android mengatur navigasi.
-2. Perangkat menyimpan token sesi di penyimpanan aman. Backend menyimpan digest token dan hash kata sandi Argon2id melalui pustaka terpelihara. Log menghindari token, undangan, kata sandi, hash, dan data mahasiswa.
-3. Android mengakses API melalui HTTPS. PostgreSQL bawaan Compose memakai soket Unix bersama API dan migrasi, dengan autentikasi password. Koneksi TCP production ke PostgreSQL eksternal memakai TLS terverifikasi. Rahasia koneksi berada pada server.
+2. Perangkat Android menyimpan token sesi di penyimpanan aman (`SecureStore`). Browser Web menerima cookie `ubd_session` bertanda `HttpOnly; SameSite=Lax` (`Secure` di HTTPS) dengan perlindungan CSRF (`X-Requested-With: fetch` dan validasi `Origin` pada permintaan mutasi). Backend menyimpan digest token dan hash kata sandi Argon2id melalui pustaka terpelihara. Log menghindari token, cookie, undangan, kata sandi, hash, dan data mahasiswa.
+3. Android dan Web mengakses API melalui HTTPS. PostgreSQL bawaan Compose memakai soket Unix bersama API dan migrasi, dengan autentikasi password. Koneksi TCP production ke PostgreSQL eksternal memakai TLS terverifikasi. Rahasia koneksi berada pada server.
 4. Query memakai parameter terikat. Batasan dan transaksi PostgreSQL menjaga keunikan pada permintaan simultan. Revisi mahasiswa mencegah koreksi dari layar lama menimpa perubahan lebih baru.
 5. PDF dibentuk di cache lokal untuk cetak atau berbagi melalui Android. Setelah file disimpan atau dibagikan, salinan di tujuan berada dalam kendali petugas atau penerima.
 6. Backend menyimpan foto dan gambar kecil di tabel terpisah dalam transaksi data mahasiswa. Pembacaan memakai sesi aktif, tanpa URL publik atau cache disk gambar di aplikasi. Laporan membaca gambar kecil dari snapshot yang sama dengan identitas mahasiswa.
@@ -46,7 +52,7 @@ Usulan teknis backend adalah satu proses Node.js LTS dengan Fastify, driver `pg`
 
 | Aspek | Development | Production |
 | --- | --- | --- |
-| Aplikasi | Expo Android dengan URL API lokal yang dapat dijangkau perangkat. | Build Android dengan URL API HTTPS. |
+| Aplikasi | Expo Android & Expo Web (`npm run web`) dengan URL API lokal atau CORS loopback. | Build Android HTTPS dan Web SPA statis *same-origin* di `/`. |
 | API | Komputer pengembang. | Image Fastify dari GitHub Container Registry. Tunnel yang dikelola operator meneruskan HTTPS `expo.bimadev.my.id` ke port API lokal yang dapat dipilih. |
 | Database | PostgreSQL lokal dan seed data fiktif opsional. | PostgreSQL 18 di Compose dengan volume persisten. Opsi database eksternal memakai migrasi yang sama. |
 

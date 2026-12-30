@@ -5,8 +5,8 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
-  Alert,
   FlatList,
+  Platform,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -23,6 +23,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { Choices, Select } from '@/components/academic/choices';
+import { useConfirm } from '@/components/academic/confirm-dialog';
 import {
   ApplePressable,
   Reveal,
@@ -48,6 +49,7 @@ import {
   SearchPill,
   SegmentedControl,
   Surface,
+  WebRefreshButton,
 } from '@/components/academic/ui';
 import {
   ApiError,
@@ -195,13 +197,20 @@ export function StudentList({ select = false }: { select?: boolean }) {
             <Heading
               back={select}
               action={
-                !select && (
-                  <Button
-                    icon="add"
-                    label="Tambah"
-                    onPress={() => router.push('/mahasiswa/tambah')}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <WebRefreshButton
+                    busy={list.isFetching}
+                    label="Muat ulang daftar mahasiswa"
+                    onPress={() => void list.refetch()}
                   />
-                )
+                  {!select && (
+                    <Button
+                      icon="add"
+                      label="Tambah"
+                      onPress={() => router.push('/mahasiswa/tambah')}
+                    />
+                  )}
+                </View>
               }
             >
               {title}
@@ -487,12 +496,24 @@ export function Faculties() {
     setSheetStep('menu');
   };
 
-  const closeManage = () => {
+  const closeManage = useCallback(() => {
     if (sheetBusy) return;
     setManaging(null);
     setSheetStep('menu');
     setReassignTo('');
-  };
+  }, [sheetBusy]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !managing || typeof window === 'undefined') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeManage();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [managing, closeManage]);
 
   const nameError = create.error instanceof ApiError ? create.error.fields.name?.[0] : undefined;
   const editNameError =
@@ -511,16 +532,26 @@ export function Faculties() {
         back
         subtitle="Pilih fakultas untuk membuka daftar mahasiswanya."
         action={
-          name === undefined && (
-            <Button
-              icon="add"
-              label="Tambah fakultas"
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <WebRefreshButton
+              busy={result.isFetching || stats.isFetching}
+              label="Muat ulang daftar fakultas"
               onPress={() => {
-                create.reset();
-                setName('');
+                void result.refetch();
+                void stats.refetch();
               }}
             />
-          )
+            {name === undefined && (
+              <Button
+                icon="add"
+                label="Tambah fakultas"
+                onPress={() => {
+                  create.reset();
+                  setName('');
+                }}
+              />
+            )}
+          </View>
         }
       >
         Fakultas
@@ -1317,6 +1348,7 @@ function initialDraft(student?: Student): Draft {
 
 export function StudentEditor({ student }: { student?: Student }) {
   const { api, state } = useSession();
+  const confirm = useConfirm();
   const client = useQueryClient();
   const faculties = useFaculties();
   const [draft, setDraft] = useState(() => initialDraft(student));
@@ -1337,23 +1369,40 @@ export function StudentEditor({ student }: { student?: Student }) {
       ([key, value]) => initialDraft(baseline)[key as keyof Draft] !== value,
     );
 
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if (state !== 'member' || savedId || (!dirty && !busy)) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [busy, dirty, savedId, state]);
+
   usePreventRemove(state === 'member' && !savedId && (dirty || busy), ({ repeat }) => {
     if (inFlight.current) {
-      Alert.alert('Sedang menyimpan', 'Tunggu sampai penyimpanan selesai.');
+      void confirm({
+        title: 'Sedang menyimpan',
+        message: 'Tunggu sampai penyimpanan selesai.',
+        confirmLabel: 'Mengerti',
+        singleAction: true,
+      });
       return;
     }
-    Alert.alert('Buang perubahan?', 'Data pada formulir belum tersimpan.', [
-      { text: 'Kembali ke formulir', style: 'cancel' },
-      {
-        text: 'Buang',
-        style: 'destructive',
-        onPress: () => {
-          setDraft(initialDraft(baseline));
-          setPhoto(undefined);
-          repeat();
-        },
-      },
-    ]);
+    void confirm({
+      title: 'Buang perubahan?',
+      message: 'Data pada formulir belum tersimpan.',
+      cancelLabel: 'Kembali ke formulir',
+      confirmLabel: 'Buang',
+      destructive: true,
+    }).then((discard) => {
+      if (discard) {
+        setDraft(initialDraft(baseline));
+        setPhoto(undefined);
+        repeat();
+      }
+    });
   });
 
   useEffect(() => {
@@ -1426,7 +1475,12 @@ export function StudentEditor({ student }: { student?: Student }) {
     try {
       setLatest(await api<Student>(`/students/${baseline.id}`));
     } catch (problem) {
-      Alert.alert('Gagal memuat data terbaru', describe(problem));
+      void confirm({
+        title: 'Gagal memuat data terbaru',
+        message: describe(problem),
+        confirmLabel: 'Mengerti',
+        singleAction: true,
+      });
     }
   }
 

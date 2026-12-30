@@ -19,7 +19,11 @@
       "package": "app.sistemakademik.ubd"
     },
     "web": {
-      "output": "server",
+      "output": "single",
+      "name": "Akademik UBD",
+      "shortName": "Akademik UBD",
+      "themeColor": "#0066CC",
+      "backgroundColor": "#F1F3F7",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [

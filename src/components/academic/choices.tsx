@@ -1,6 +1,6 @@
 import { BottomSheet, RNHostView } from '@expo/ui';
-import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, ScrollView, View } from 'react-native';
 
 import { ApplePressable } from './motion';
 import { radii, usePalette } from './theme';
@@ -95,6 +95,18 @@ export function Select({
   const [open, setOpen] = useState(false);
   const current = options.find((option) => option.value === value)?.label ?? placeholder;
   const hasSelection = options.some((option) => option.value === value);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !open || typeof window === 'undefined') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
 
   return (
     <View style={{ gap: 8 }}>
