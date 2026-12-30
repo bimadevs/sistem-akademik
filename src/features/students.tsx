@@ -131,8 +131,6 @@ export function StudentList({ select = false }: { select?: boolean }) {
   const client = useQueryClient();
   const faculties = useFaculties();
   const palette = usePalette();
-  const { width } = useWindowDimensions();
-  const wide = width >= 600;
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
   const searchInput = useRef<ComponentRef<typeof TextInput>>(null);
@@ -191,7 +189,7 @@ export function StudentList({ select = false }: { select?: boolean }) {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: !select && !wide ? 116 : 36 }}
+        contentContainerStyle={{ paddingBottom: !select ? 116 : 36 }}
         ListHeaderComponent={
           <View style={{ gap: 14, paddingBottom: 14 }}>
             <Heading

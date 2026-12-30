@@ -62,8 +62,10 @@ export function Home() {
   );
   const [badGif, setBadGif] = useState(false);
 
+  const wide = width >= 600;
   const profile = useQuery({
     queryKey: ['profile'],
+    enabled: !wide,
     queryFn: ({ signal }) => api<StaffProfile>('/profile', { signal }),
   });
   const stats = useQuery({
@@ -170,30 +172,32 @@ export function Home() {
         <View style={{ flex: 1 }}>
           <Brand compact />
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <IconButton
-            name={themeBtn.icon}
-            label={themeBtn.label}
-            onPress={cycleMode}
-            tone={mode === 'system' ? 'ink' : 'primary'}
-          />
-          <ApplePressable
-            accessibilityRole="button"
-            accessibilityLabel="Buka profil petugas"
-            onPress={() => router.push('/profil')}
-            scaleTo={0.92}
-            contentStyle={styles.profileTouch}
-          >
-            <View
-              style={[
-                styles.profileFrame,
-                { backgroundColor: palette.surface, borderColor: palette.divider },
-              ]}
+        {!wide && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <IconButton
+              name={themeBtn.icon}
+              label={themeBtn.label}
+              onPress={cycleMode}
+              tone={mode === 'system' ? 'ink' : 'primary'}
+            />
+            <ApplePressable
+              accessibilityRole="button"
+              accessibilityLabel="Buka profil petugas"
+              onPress={() => router.push('/profil')}
+              scaleTo={0.92}
+              contentStyle={styles.profileTouch}
             >
-              <StoredProfileAvatar profile={profile.data} size={36} thumbnail />
-            </View>
-          </ApplePressable>
-        </View>
+              <View
+                style={[
+                  styles.profileFrame,
+                  { backgroundColor: palette.surface, borderColor: palette.divider },
+                ]}
+              >
+                <StoredProfileAvatar profile={profile.data} size={36} thumbnail />
+              </View>
+            </ApplePressable>
+          </View>
+        )}
       </View>
 
       {/* Flagship Gallery Hero Stage */}

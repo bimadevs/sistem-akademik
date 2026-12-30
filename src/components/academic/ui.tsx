@@ -715,7 +715,11 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const wide = width >= 600;
   const desktop = width >= 1024;
-  const bottomPad = tabInset && !wide ? Math.max(108, 92 + insets.bottom) : 32;
+  const bottomPad = tabInset
+    ? wide
+      ? Math.max(112, 96 + insets.bottom)
+      : Math.max(108, 92 + insets.bottom)
+    : 32;
   const horizontal = width < 360 ? 16 : desktop ? 36 : wide ? 32 : 20;
   const frame = {
     width: '100%' as const,
@@ -735,7 +739,7 @@ export function Screen({
   );
   return (
     <SafeAreaView
-      edges={tabInset && !wide ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']}
+      edges={tabInset ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']}
       style={{ flex: 1, backgroundColor: palette.canvas }}
     >
       <Image

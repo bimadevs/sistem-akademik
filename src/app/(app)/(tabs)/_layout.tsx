@@ -1,8 +1,17 @@
+import { useQuery } from '@tanstack/react-query';
 import { GlassView, isGlassEffectAPIAvailable } from 'expo-glass-effect';
-import { Image } from 'expo-image';
 import { router, Tabs, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
-import { BackHandler, Keyboard, Platform, StyleSheet, ToastAndroid, View, useWindowDimensions } from 'react-native';
+import {
+  BackHandler,
+  Keyboard,
+  Platform,
+  StyleSheet,
+  ToastAndroid,
+  View,
+  useWindowDimensions,
+  type ViewStyle,
+} from 'react-native';
 import Animated, {
   ReduceMotion,
   useAnimatedStyle,
@@ -13,27 +22,38 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { ApplePressable } from '@/components/academic/motion';
-import { radii, useIsDark, usePalette } from '@/components/academic/theme';
+import { StoredProfileAvatar } from '@/components/academic/student-avatar';
+import { radii, useAppearance, useIsDark, usePalette } from '@/components/academic/theme';
 import { AppIcon, Copy, type IconName } from '@/components/academic/ui';
+import type { StaffProfile } from '@/lib/api';
+import { useSession } from '@/lib/session';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-const tabMeta: Record<string, { label: string; icon: IconName; activeIcon: IconName }> = {
-  beranda: { label: 'Beranda', icon: 'home', activeIcon: 'home' },
-  mahasiswa: { label: 'Mahasiswa', icon: 'groups', activeIcon: 'groups' },
-  laporan: { label: 'Laporan', icon: 'description', activeIcon: 'description' },
+const tabMeta: Record<string, { label: string; icon: IconName }> = {
+  beranda: { label: 'Beranda', icon: 'home' },
+  mahasiswa: { label: 'Mahasiswa', icon: 'groups' },
+  laporan: { label: 'Laporan', icon: 'description' },
 };
+
+const appearanceMeta = {
+  system: { icon: 'brightness-auto' as IconName, label: 'Tema otomatis mengikuti sistem. Ketuk untuk mode terang.' },
+  light: { icon: 'light-mode' as IconName, label: 'Tema terang aktif. Ketuk untuk mode gelap.' },
+  dark: { icon: 'dark-mode' as IconName, label: 'Tema gelap aktif. Ketuk untuk mengikuti sistem.' },
+} as const;
 
 function DockTabItem({
   label,
   icon,
   focused,
+  horizontal,
   compactLabels,
   onPress,
 }: {
   label: string;
   icon: IconName;
   focused: boolean;
+  horizontal: boolean;
   compactLabels: boolean;
   onPress: () => void;
 }) {
@@ -49,15 +69,17 @@ function DockTabItem({
           withSpring(1, { damping: 14, stiffness: 280, reduceMotion: ReduceMotion.System }),
         ),
       );
-      iconY.set(
-        withSequence(
-          withTiming(-2.5, { duration: 110, reduceMotion: ReduceMotion.System }),
-          withSpring(0, { damping: 16, stiffness: 280, reduceMotion: ReduceMotion.System }),
-        ),
-      );
+      if (!horizontal) {
+        iconY.set(
+          withSequence(
+            withTiming(-2.5, { duration: 110, reduceMotion: ReduceMotion.System }),
+            withSpring(0, { damping: 16, stiffness: 280, reduceMotion: ReduceMotion.System }),
+          ),
+        );
+      }
     }
     wasFocused.current = focused;
-  }, [focused, iconScale, iconY]);
+  }, [focused, horizontal, iconScale, iconY]);
 
   const iconAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: iconY.value }, { scale: iconScale.value }],
@@ -69,78 +91,23 @@ function DockTabItem({
       accessibilityLabel={label}
       accessibilityState={{ selected: focused }}
       onPress={onPress}
-      scaleTo={0.93}
+      scaleTo={0.94}
       highlightTone="none"
-      style={{ flex: 1 }}
-      contentStyle={styles.dockItem}
+      style={horizontal ? styles.dockTabWideWrap : { flex: 1 }}
+      contentStyle={horizontal ? styles.dockItemWide : styles.dockItem}
     >
       <Animated.View style={iconAnimatedStyle}>
-        <AppIcon name={icon} size={22} tone={focused ? 'primary' : 'secondary'} />
+        <AppIcon name={icon} size={horizontal ? 20 : 22} tone={focused ? 'primary' : 'secondary'} />
       </Animated.View>
       <Copy
-        kind="captionStrong"
+        kind={focused ? 'captionStrong' : horizontal ? 'captionStrong' : 'caption'}
         tone={focused ? 'primary' : 'secondary'}
-        numberOfLines={compactLabels ? 2 : 1}
+        numberOfLines={!horizontal && compactLabels ? 2 : 1}
         style={{
-          fontSize: compactLabels ? 11 : 12,
-          lineHeight: compactLabels ? 13 : 15,
+          fontSize: horizontal ? 14 : compactLabels ? 11 : 12,
+          lineHeight: horizontal ? 18 : compactLabels ? 13 : 15,
           textAlign: 'center',
         }}
-      >
-        {label}
-      </Copy>
-    </ApplePressable>
-  );
-}
-
-function RailTabItem({
-  label,
-  icon,
-  focused,
-  onPress,
-}: {
-  label: string;
-  icon: IconName;
-  focused: boolean;
-  onPress: () => void;
-}) {
-  const iconScale = useSharedValue(1);
-  const wasFocused = useRef(focused);
-
-  useEffect(() => {
-    if (focused && !wasFocused.current) {
-      iconScale.set(
-        withSequence(
-          withTiming(1.14, { duration: 110, reduceMotion: ReduceMotion.System }),
-          withSpring(1, { damping: 15, stiffness: 280, reduceMotion: ReduceMotion.System }),
-        ),
-      );
-    }
-    wasFocused.current = focused;
-  }, [focused, iconScale]);
-
-  const iconAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: iconScale.value }],
-  }));
-
-  return (
-    <ApplePressable
-      accessibilityRole="tab"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: focused }}
-      onPress={onPress}
-      scaleTo={0.96}
-      highlightTone="none"
-      contentStyle={styles.railItem}
-    >
-      <Animated.View style={iconAnimatedStyle}>
-        <AppIcon name={icon} size={22} tone={focused ? 'primary' : 'secondary'} />
-      </Animated.View>
-      <Copy
-        kind={focused ? 'label' : 'body'}
-        tone={focused ? 'primary' : 'secondary'}
-        numberOfLines={1}
-        style={{ flex: 1, fontSize: 15, lineHeight: 20 }}
       >
         {label}
       </Copy>
@@ -151,32 +118,37 @@ function RailTabItem({
 function FloatingDock({ state, descriptors, emitter, navigateToTab, insets }: TabBarProps) {
   const palette = usePalette();
   const dark = useIsDark();
+  const { mode, cycleMode } = useAppearance();
+  const { api } = useSession();
   const { width, fontScale } = useWindowDimensions();
   const wide = width >= 600;
   const [keyboardVisible, setKeyboardVisible] = useState(false);
-  const [dockWidth, setDockWidth] = useState(0);
+  const [tabsWidth, setTabsWidth] = useState(0);
   const canGlass = Platform.OS === 'ios' && isGlassEffectAPIAvailable();
+  const isWeb = Platform.OS === 'web';
+
+  const profileQuery = useQuery({
+    queryKey: ['profile'],
+    enabled: wide,
+    queryFn: ({ signal }) => api<StaffProfile>('/profile', { signal }),
+  });
 
   const visibleRoutes = state.routes.filter((route) => route.name in tabMeta);
   const focusedKey = state.routes[state.index]?.key;
   const focusedIdx = Math.max(0, visibleRoutes.findIndex((route) => route.key === focusedKey));
 
-  const dockPad = 5;
   const dockGap = 4;
   const slotWidth =
-    dockWidth > 0 && visibleRoutes.length > 0
-      ? (dockWidth - dockPad * 2 - dockGap * (visibleRoutes.length - 1)) / visibleRoutes.length
+    tabsWidth > 0 && visibleRoutes.length > 0
+      ? (tabsWidth - dockGap * (visibleRoutes.length - 1)) / visibleRoutes.length
       : 0;
 
   const indicatorX = useSharedValue(0);
   const pillScaleX = useSharedValue(1);
   const dockMounted = useRef(false);
 
-  const railY = useSharedValue(0);
-  const railMounted = useRef(false);
-
   useEffect(() => {
-    if (wide || slotWidth <= 0) return;
+    if (slotWidth <= 0) return;
     const target = focusedIdx * (slotWidth + dockGap);
     if (!dockMounted.current) {
       indicatorX.set(target);
@@ -193,29 +165,11 @@ function FloatingDock({ state, descriptors, emitter, navigateToTab, insets }: Ta
     );
     pillScaleX.set(
       withSequence(
-        withTiming(1.06, { duration: 90, reduceMotion: ReduceMotion.System }),
+        withTiming(1.05, { duration: 90, reduceMotion: ReduceMotion.System }),
         withSpring(1, { damping: 16, stiffness: 260, reduceMotion: ReduceMotion.System }),
       ),
     );
-  }, [focusedIdx, slotWidth, wide, indicatorX, pillScaleX]);
-
-  useEffect(() => {
-    if (!wide) return;
-    const target = focusedIdx * 54; // 48dp railItem height + 6dp gap
-    if (!railMounted.current) {
-      railY.set(target);
-      railMounted.current = true;
-      return;
-    }
-    railY.set(
-      withSpring(target, {
-        damping: 21,
-        stiffness: 270,
-        mass: 0.75,
-        reduceMotion: ReduceMotion.System,
-      }),
-    );
-  }, [focusedIdx, wide, railY]);
+  }, [focusedIdx, slotWidth, indicatorX, pillScaleX]);
 
   useEffect(() => {
     if (wide) return;
@@ -233,10 +187,6 @@ function FloatingDock({ state, descriptors, emitter, navigateToTab, insets }: Ta
     transform: [{ translateX: indicatorX.value }, { scaleX: pillScaleX.value }],
   }));
 
-  const railIndicatorStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: railY.value }],
-  }));
-
   if (!wide && keyboardVisible) return null;
 
   function navigateTo(route: TabBarProps['state']['routes'][number], focused: boolean) {
@@ -250,125 +200,124 @@ function FloatingDock({ state, descriptors, emitter, navigateToTab, insets }: Ta
     }
   }
 
-  if (wide) {
-    return (
+  const bottomOffset = wide ? Math.max(18, insets.bottom + 14) : Math.max(12, insets.bottom + 8);
+  const compactLabels = fontScale > 1.3;
+  const themeBtn = appearanceMeta[mode];
+
+  const frostedBg = canGlass
+    ? 'transparent'
+    : isWeb
+      ? dark
+        ? 'rgba(23, 25, 29, 0.76)'
+        : 'rgba(255, 255, 255, 0.78)'
+      : palette.glass;
+  const frostedBorder = isWeb
+    ? dark
+      ? 'rgba(255, 255, 255, 0.14)'
+      : 'rgba(15, 23, 42, 0.10)'
+    : palette.glassBorder;
+  const webBlurStyle = isWeb
+    ? ({
+        backdropFilter: 'blur(22px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+      } as unknown as ViewStyle)
+    : undefined;
+  const activePillBg = dark ? 'rgba(41, 151, 255, 0.18)' : 'rgba(0, 102, 204, 0.11)';
+  const activePillBorder = dark ? 'rgba(41, 151, 255, 0.30)' : 'rgba(0, 102, 204, 0.18)';
+
+  const dockContent = (
+    <View
+      style={[
+        wide ? styles.dockInnerWide : styles.dockInner,
+        {
+          backgroundColor: frostedBg,
+          borderColor: frostedBorder,
+          elevation: !canGlass ? (dark ? 14 : 10) : 0,
+        },
+        webBlurStyle,
+      ]}
+    >
       <View
-        style={[
-          styles.rail,
-          {
-            backgroundColor: palette.surface,
-            borderRightColor: palette.divider,
-            paddingTop: Math.max(20, insets.top + 12),
-            paddingBottom: Math.max(20, insets.bottom + 12),
-          },
-        ]}
+        accessibilityRole="tablist"
+        onLayout={(event) => {
+          const w = event.nativeEvent.layout.width;
+          if (w !== tabsWidth) setTabsWidth(w);
+        }}
+        style={wide ? styles.tabsRowWide : styles.tabsRow}
       >
-        <View style={styles.railBrand}>
-          <View
-            style={{
-              padding: 6,
-              borderRadius: 12,
-              backgroundColor: '#FFFFFF',
-              borderWidth: 1,
-              borderColor: palette.divider,
-            }}
-          >
-            <Image
-              source={require('@/assets/images/ubd-emblem.png')}
-              style={{ width: 28, height: 28 }}
-              contentFit="contain"
-              accessible={false}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Copy kind="captionStrong" numberOfLines={1}>
-              Akademik
-            </Copy>
-            <Copy kind="fine" tone="secondary" numberOfLines={1}>
-              UBD
-            </Copy>
-          </View>
-        </View>
-        <View accessibilityRole="tablist" style={{ gap: 6 }}>
+        {slotWidth > 0 && (
           <Animated.View
             pointerEvents="none"
             style={[
-              styles.railActivePill,
+              styles.dockActivePill,
               {
-                backgroundColor: palette.primarySoft,
-                borderColor: dark ? 'rgba(41,151,255,0.28)' : 'rgba(0,102,204,0.16)',
+                width: slotWidth,
+                backgroundColor: activePillBg,
+                borderColor: activePillBorder,
               },
-              railIndicatorStyle,
+              indicatorStyle,
             ]}
           />
-          {visibleRoutes.map((route) => {
-            const focused = focusedKey === route.key;
-            const meta = tabMeta[route.name];
-            const options = descriptors[route.key]?.options;
-            const label = typeof options?.title === 'string' ? options.title : meta.label;
-            return (
-              <RailTabItem
-                key={route.key}
-                label={label}
-                icon={focused ? meta.activeIcon : meta.icon}
-                focused={focused}
-                onPress={() => navigateTo(route, focused)}
-              />
-            );
-          })}
-        </View>
+        )}
+        {visibleRoutes.map((route) => {
+          const focused = focusedKey === route.key;
+          const meta = tabMeta[route.name];
+          const options = descriptors[route.key]?.options;
+          const label = typeof options?.title === 'string' ? options.title : meta.label;
+          return (
+            <DockTabItem
+              key={route.key}
+              label={label}
+              icon={meta.icon}
+              focused={focused}
+              horizontal={wide}
+              compactLabels={compactLabels}
+              onPress={() => navigateTo(route, focused)}
+            />
+          );
+        })}
       </View>
-    );
-  }
 
-  const bottomOffset = Math.max(12, insets.bottom + 8);
-  const compactLabels = fontScale > 1.3;
-  const dockContent = (
-    <View
-      accessibilityRole="tablist"
-      onLayout={(event) => {
-        const w = event.nativeEvent.layout.width;
-        if (w !== dockWidth) setDockWidth(w);
-      }}
-      style={[
-        styles.dockInner,
-        {
-          backgroundColor: canGlass ? 'transparent' : palette.glass,
-          borderColor: palette.glassBorder,
-          elevation: !canGlass ? (dark ? 14 : 10) : 0,
-        },
-      ]}
-    >
-      {slotWidth > 0 && (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.dockActivePill,
-            {
-              width: slotWidth,
-              backgroundColor: palette.primarySoft,
-              borderColor: dark ? 'rgba(41,151,255,0.28)' : 'rgba(0,102,204,0.16)',
-            },
-            indicatorStyle,
-          ]}
-        />
-      )}
-      {visibleRoutes.map((route) => {
-        const focused = focusedKey === route.key;
-        const meta = tabMeta[route.name];
-        const options = descriptors[route.key]?.options;
-        const label = typeof options?.title === 'string' ? options.title : meta.label;
-        return (
-          <DockTabItem
-            key={route.key}
-            label={label}
-            icon={focused ? meta.activeIcon : meta.icon}
-            focused={focused}
-            compactLabels={compactLabels}
-            onPress={() => navigateTo(route, focused)}
+      {wide && (
+        <>
+          <View
+            accessible={false}
+            style={[
+              styles.divider,
+              { backgroundColor: dark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.10)' },
+            ]}
           />
-        );
-      })}
+          <View style={styles.actionsRow}>
+            <ApplePressable
+              accessibilityRole="button"
+              accessibilityLabel={themeBtn.label}
+              onPress={cycleMode}
+              scaleTo={0.92}
+              contentStyle={[
+                styles.quickIconButton,
+                {
+                  backgroundColor: dark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.04)',
+                  borderColor: dark ? 'rgba(255,255,255,0.10)' : 'rgba(15,23,42,0.08)',
+                },
+              ]}
+              {...(isWeb ? ({ title: themeBtn.label } as object) : {})}
+            >
+              <AppIcon name={themeBtn.icon} size={20} tone={mode === 'system' ? 'ink' : 'primary'} />
+            </ApplePressable>
+            <ApplePressable
+              accessibilityRole="button"
+              accessibilityLabel="Buka profil petugas"
+              onPress={() => router.push('/profil')}
+              scaleTo={0.92}
+              highlightTone="primary"
+              contentStyle={styles.avatarButton}
+              {...(isWeb ? ({ title: profileQuery.data?.displayName ?? 'Profil' } as object) : {})}
+            >
+              <StoredProfileAvatar profile={profileQuery.data} size={34} thumbnail />
+            </ApplePressable>
+          </View>
+        </>
+      )}
     </View>
   );
 
@@ -379,12 +328,12 @@ function FloatingDock({ state, descriptors, emitter, navigateToTab, insets }: Ta
     >
       <View
         style={[
-          styles.dockFrame,
+          wide ? styles.dockFrameWide : styles.dockFrame,
           {
             shadowColor: '#000000',
-            shadowOpacity: dark ? 0.5 : 0.14,
-            shadowRadius: 24,
-            shadowOffset: { width: 0, height: 8 },
+            shadowOpacity: dark ? 0.5 : 0.16,
+            shadowRadius: wide ? 32 : 24,
+            shadowOffset: { width: 0, height: wide ? 12 : 8 },
           },
         ]}
       >
@@ -407,8 +356,6 @@ function FloatingDock({ state, descriptors, emitter, navigateToTab, insets }: Ta
 const renderFloatingDock = (props: TabBarProps) => <FloatingDock {...props} />;
 
 export default function TabLayout() {
-  const { width } = useWindowDimensions();
-  const wide = width >= 600;
   const lastBackPress = useRef(0);
 
   useFocusEffect(
@@ -434,7 +381,7 @@ export default function TabLayout() {
       tabBar={renderFloatingDock}
       screenOptions={{
         headerShown: false,
-        tabBarPosition: wide ? 'left' : 'bottom',
+        tabBarPosition: 'bottom',
         animation: 'shift',
       }}
     >
@@ -457,25 +404,48 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     borderRadius: radii.pill,
   },
+  dockFrameWide: {
+    alignSelf: 'center',
+    borderRadius: radii.pill,
+  },
   glassShell: {
     borderRadius: radii.pill,
     overflow: 'hidden',
   },
   dockInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
     padding: 5,
-    gap: 4,
     borderRadius: radii.pill,
     borderWidth: 1,
   },
-  dockActivePill: {
-    position: 'absolute',
-    top: 5,
-    bottom: 5,
-    left: 5,
+  dockInnerWide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 6,
     borderRadius: radii.pill,
     borderWidth: 1,
+  },
+  tabsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  tabsRowWide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  dockActivePill: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+  },
+  dockTabWideWrap: {
+    flex: 1,
+    minWidth: 152,
   },
   dockItem: {
     minHeight: 52,
@@ -486,34 +456,39 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 2,
   },
-  rail: {
-    width: 212,
-    borderRightWidth: 1,
-    paddingHorizontal: 14,
-    gap: 24,
-  },
-  railBrand: {
+  dockItemWide: {
+    height: 44,
+    borderRadius: radii.pill,
+    paddingHorizontal: 18,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 8,
+    justifyContent: 'center',
+    gap: 8,
   },
-  railActivePill: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 48,
-    borderRadius: radii.pill,
+  divider: {
+    width: 1,
+    height: 26,
+    marginHorizontal: 8,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingRight: 2,
+  },
+  quickIconButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 1,
-  },
-  railItem: {
-    height: 48,
-    borderRadius: radii.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'center',
+  },
+  avatarButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

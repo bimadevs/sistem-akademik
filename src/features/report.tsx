@@ -87,8 +87,56 @@ export function ReportScreen() {
     }
   }
 
+  const actionsNode = report ? (
+    Platform.OS === 'web' ? (
+      <View style={{ flexDirection: 'row', gap: 8, flexShrink: 1 }}>
+        <Button
+          icon="download"
+          label="Unduh PDF"
+          onPress={() => void handle('download')}
+          disabled={!report.total || query.isFetching || printing === 'print'}
+          busy={printing === 'download'}
+        />
+        <Button
+          icon="print"
+          label="Cetak"
+          variant="outline"
+          onPress={() => void handle('print')}
+          disabled={!report.total || query.isFetching || printing === 'download'}
+          busy={printing === 'print'}
+        />
+      </View>
+    ) : uri ? (
+      <View style={{ flexDirection: 'row', gap: 8, flexShrink: 1 }}>
+        <Button
+          icon="print"
+          label="Cetak"
+          onPress={() => void handle('print')}
+          disabled={query.isFetching || printing === 'share'}
+          busy={printing === 'print'}
+        />
+        <Button
+          icon="share"
+          label="Bagikan"
+          variant="outline"
+          onPress={() => void handle('share')}
+          disabled={query.isFetching || printing === 'print'}
+          busy={printing === 'share'}
+        />
+      </View>
+    ) : (
+      <Button
+        label="Siapkan PDF"
+        icon="picture-as-pdf"
+        disabled={!report.total || query.isFetching}
+        busy={printing === 'render'}
+        onPress={() => void handle('render')}
+      />
+    )
+  ) : null;
+
   // Offset above the floating capsule dock on compact phones
-  const stickyBottom = wide ? Math.max(16, insets.bottom + 12) : Math.max(88, 76 + insets.bottom + 12);
+  const stickyBottom = Math.max(88, 76 + insets.bottom + 12);
 
   return (
     <Screen scroll={false} tabInset>
@@ -168,6 +216,7 @@ export function ReportScreen() {
                     style={[
                       styles.snapshotCard,
                       {
+                        flexWrap: 'wrap',
                         backgroundColor: palette.surfaceSubtle,
                         borderColor: palette.divider,
                       },
@@ -181,7 +230,7 @@ export function ReportScreen() {
                     >
                       <AppIcon name="description" size={22} tone="primary" />
                     </View>
-                    <View style={{ flex: 1, gap: 3 }}>
+                    <View style={{ flex: 1, minWidth: 180, gap: 3 }}>
                       <Copy
                         kind="metricMd"
                         style={{ fontVariant: ['tabular-nums'] }}
@@ -195,6 +244,7 @@ export function ReportScreen() {
                         {date.format(new Date(report.generatedAt))} WIB
                       </Copy>
                     </View>
+                    {wide && actionsNode}
                   </View>
                 )
               )}
@@ -263,8 +313,8 @@ export function ReportScreen() {
         }}
       />
 
-      {/* Apple Floating Sticky Action Bar */}
-      {report && (
+      {/* Apple Floating Sticky Action Bar (compact phones only; inline in top card on wide screens) */}
+      {!wide && report && (
         <View
           pointerEvents="box-none"
           style={[styles.stickyWrap, { bottom: stickyBottom }]}
@@ -302,51 +352,7 @@ export function ReportScreen() {
               </Copy>
             </View>
 
-            {Platform.OS === 'web' ? (
-              <View style={{ flexDirection: 'row', gap: 8, flexShrink: 1 }}>
-                <Button
-                  icon="download"
-                  label="Unduh PDF"
-                  onPress={() => void handle('download')}
-                  disabled={!report.total || query.isFetching || printing === 'print'}
-                  busy={printing === 'download'}
-                />
-                <Button
-                  icon="print"
-                  label="Cetak"
-                  variant="outline"
-                  onPress={() => void handle('print')}
-                  disabled={!report.total || query.isFetching || printing === 'download'}
-                  busy={printing === 'print'}
-                />
-              </View>
-            ) : uri ? (
-              <View style={{ flexDirection: 'row', gap: 8, flexShrink: 1 }}>
-                <Button
-                  icon="print"
-                  label="Cetak"
-                  onPress={() => void handle('print')}
-                  disabled={query.isFetching || printing === 'share'}
-                  busy={printing === 'print'}
-                />
-                <Button
-                  icon="share"
-                  label="Bagikan"
-                  variant="outline"
-                  onPress={() => void handle('share')}
-                  disabled={query.isFetching || printing === 'print'}
-                  busy={printing === 'share'}
-                />
-              </View>
-            ) : (
-              <Button
-                label="Siapkan PDF"
-                icon="picture-as-pdf"
-                disabled={!report.total || query.isFetching}
-                busy={printing === 'render'}
-                onPress={() => void handle('render')}
-              />
-            )}
+            {actionsNode}
           </View>
         </View>
       )}
