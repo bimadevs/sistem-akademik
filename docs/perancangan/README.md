@@ -1263,6 +1263,172 @@ erDiagram
 
 </details>
 
+### 2.5 Flowchart Alur Aplikasi (End-to-End)
+
+Flowchart ini memetakan satu alur menyeluruh **Akademik UBD (`v0.4.0`)** dengan simbol standar **ANSI/ISO** — mulai dari aplikasi dibuka, pengecekan sesi di `SecureStore`, pendaftaran dengan kode undangan (kata sandi minimal 6 karakter) atau login, navigasi Beranda, lima cabang fitur utama, hingga keluar dari aplikasi.
+
+![Flowchart Alur Aplikasi Akademik UBD](diagram/flowchart-alur-aplikasi.svg)
+
+| Simbol ANSI/ISO | Bentuk pada Diagram | Arti |
+| --- | --- | --- |
+| **Terminator** | Oval / kapsul (`#1D1D1F`) | Titik awal (*Mulai*) dan akhir (*Selesai / Layar Masuk*). |
+| **Input / Output** | Jajargenjang biru lembut (`#E8F2FC`) | Masukan pengguna, tampilan antarmuka, dan keluaran PDF A4. |
+| **Proses** | Persegi panjang putih | Pengolahan sistem (verifikasi token, invalidasi cache, render PDF, cabut sesi). |
+| **Keputusan** | Belah ketupat berbatas biru | Percabangan kondisi `Ya` / `Tidak` (sesi, validasi, revisi, hapus fakultas, lanjut). |
+| **Basis Data** | Silinder gelap (`#1D1D1F`) | Operasi baca/tulis/transaksi pada PostgreSQL atau penyimpanan `SecureStore`. |
+| **Galat / Konflik** | Jajargenjang merah lembut (`#FCEAEA`) | Pesan validasi, penolakan `400`/`409`/`429`, dan mempertahankan draf. |
+
+[Sumber Mermaid (.mmd)](diagram/flowchart-alur-aplikasi.mmd)
+
+<details>
+<summary>Kode Mermaid.js (<code>diagram/flowchart-alur-aplikasi.mmd</code> — siap render di GitHub / draw.io)</summary>
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false, "nodeSpacing": 30, "rankSpacing": 40, "curve": "linear"}, "themeVariables": {"fontFamily": "DejaVu Sans, Arial, sans-serif", "fontSize": "14px"}}}%%
+flowchart TD
+  %% Simbol Standar ANSI/ISO Flowchart — Akademik UBD (v0.4.0)
+  subgraph AUTH["1. Akses & Autentikasi"]
+    direction LR
+    Start(["Mulai:\nBuka Aplikasi"])
+    CheckSess["Cek Token\nSecureStore & API"]
+    SessOK{"Sesi\nAktif?"}
+    HasAcc{"Punya\nAkun?"}
+
+    subgraph REG["Daftar Akun Baru"]
+      direction TB
+      RegIn[/"Input Undangan,\nUsername & Sandi (min. 6)"/]
+      RegVal{"Valid?"}
+      RegErr[/"Error\n400 / 409 / 429"/]
+      RegSave[("PostgreSQL:\nBuat Akun")]
+    end
+
+    subgraph LOG["Masuk (Login)"]
+      direction TB
+      LogIn[/"Input Username\n& Kata Sandi"/]
+      LogVal{"Valid?"}
+      LogErr[/"Pesan Gagal\n/ Rate Limit"/]
+      SaveSess["Simpan Token\n12 Jam"]
+    end
+  end
+
+  subgraph HUB["2. Beranda & Percabangan 5 Fitur Utama"]
+    direction TB
+    Home[/"Beranda: KPI, Banner GIF, 6 Pintasan & 3 Tab Bawah"/]
+    Menu{"Pilih Fitur / Menu"}
+
+    subgraph FEAT[" "]
+      direction LR
+      subgraph F1["Data Mahasiswa"]
+        direction TB
+        M_In[/"Cari / Filter / Isi\nData & Foto"/]
+        M_Val{"NIM Unik &\nRevisi OK?"}
+        M_Err[/"Konflik 409\n(Simpan Draf)"/]
+        M_DB[("DB: Simpan\nMahasiswa")]
+      end
+
+      subgraph F2["Kelola Fakultas"]
+        direction TB
+        F_Act{"Hapus yg\nBerisi?"}
+        F_Pick[/"Pilih Fakultas\nTujuan"/]
+        F_DB[("DB: Pindah &\nHapus Atomik")]
+        F_Cache["Invalidasi\n5 Cache"]
+      end
+
+      subgraph F3["Kartu / Riwayat / Statistik"]
+        direction TB
+        V_DB[("DB: Detail / Sort\n/ Agregasi")]
+        V_Out[/"Kartu 2 Sisi,\nRiwayat / Statistik"/]
+      end
+
+      subgraph F4["Laporan PDF A4"]
+        direction TB
+        R_Scope[/"Pilih Cakupan\nFakultas"/]
+        R_Snap[("DB: Snapshot\nTunggal")]
+        R_Has{"Total\n> 0?"}
+        R_Empty[/"Data\nKosong"/]
+        R_PDF["Render PDF A4\nLokal"]
+        R_Out[/"Cetak / Bagikan\nPDF A4"/]
+      end
+
+      subgraph F5["Profil & Tema"]
+        direction TB
+        P_Act[/"Ubah Nama, Foto,\nSandi (min. 6) / Tema"/]
+        P_DB[("DB / SecureStore:\nSimpan & Cabut Lain")]
+      end
+    end
+  end
+
+  subgraph ENDFLOW["3. Keluar atau Lanjut"]
+    direction LR
+    Continue{"Lanjut\nAktivitas?"}
+    Logout["Cabut Sesi API &\nHapus Token / Cache"]
+    Finish(["Selesai /\nLayar Masuk"])
+  end
+
+  %% Alur Akses
+  Start --> CheckSess --> SessOK
+  SessOK -->|"Ya"| Home
+  SessOK -->|"Tidak"| HasAcc
+  HasAcc -->|"Belum"| RegIn --> RegVal
+  RegVal -->|"Tidak"| RegErr --> RegIn
+  RegVal -->|"Ya"| RegSave --> LogIn
+  HasAcc -->|"Sudah"| LogIn --> LogVal
+  LogVal -->|"Tidak"| LogErr --> LogIn
+  LogVal -->|"Ya"| SaveSess --> Home
+
+  %% Alur 5 Fitur
+  Home --> Menu
+  Menu -->|"Mahasiswa"| M_In --> M_Val
+  M_Val -->|"Tidak"| M_Err --> M_In
+  M_Val -->|"Ya"| M_DB --> Continue
+
+  Menu -->|"Fakultas"| F_Act
+  F_Act -->|"Ya"| F_Pick --> F_DB
+  F_Act -->|"Tidak"| F_DB
+  F_DB --> F_Cache --> Continue
+
+  Menu -->|"Lihat"| V_DB --> V_Out --> Continue
+
+  Menu -->|"Laporan"| R_Scope --> R_Snap --> R_Has
+  R_Has -->|"Tidak"| R_Empty --> Continue
+  R_Has -->|"Ya"| R_PDF --> R_Out --> Continue
+
+  Menu -->|"Profil"| P_Act --> P_DB --> Continue
+
+  %% Loop & Selesai
+  Continue -->|"Ya"| Home
+  Continue -->|"Keluar"| Logout --> Finish
+
+  %% Tema Warna Akademik UBD Editorial
+  classDef terminator fill:#1D1D1F,stroke:#1D1D1F,color:#FFFFFF,stroke-width:1.6px;
+  classDef io fill:#E8F2FC,stroke:#0066CC,color:#1D1D1F,stroke-width:1.4px;
+  classDef process fill:#FFFFFF,stroke:#1D1D1F,color:#1D1D1F,stroke-width:1.3px;
+  classDef decision fill:#F5F5F7,stroke:#0066CC,color:#1D1D1F,stroke-width:1.6px;
+  classDef db fill:#1D1D1F,stroke:#2997FF,color:#FFFFFF,stroke-width:1.5px;
+  classDef err fill:#FCEAEA,stroke:#C92A2A,color:#7A1616,stroke-width:1.3px;
+
+  class Start,Finish terminator;
+  class RegIn,LogIn,Home,M_In,F_Pick,V_Out,R_Scope,R_Empty,R_Out,P_Act io;
+  class CheckSess,SaveSess,F_Cache,R_PDF,Logout process;
+  class SessOK,HasAcc,RegVal,LogVal,Menu,M_Val,F_Act,R_Has,Continue decision;
+  class RegSave,M_DB,F_DB,V_DB,R_Snap,P_DB db;
+  class RegErr,LogErr,M_Err err;
+
+  style AUTH fill:#FAFAFC,stroke:#D2D2D7,stroke-width:1.2px,color:#1D1D1F
+  style REG fill:#FFFFFF,stroke:#E5E5EA,stroke-width:1px,color:#0066CC
+  style LOG fill:#FFFFFF,stroke:#E5E5EA,stroke-width:1px,color:#0066CC
+  style HUB fill:#F0F6FC,stroke:#C5DDF8,stroke-width:1.2px,color:#0066CC
+  style FEAT fill:transparent,stroke:transparent
+  style F1 fill:#FFFFFF,stroke:#E5E5EA,stroke-width:1px,color:#1D1D1F
+  style F2 fill:#FFFFFF,stroke:#E5E5EA,stroke-width:1px,color:#1D1D1F
+  style F3 fill:#FFFFFF,stroke:#E5E5EA,stroke-width:1px,color:#1D1D1F
+  style F4 fill:#FFFFFF,stroke:#E5E5EA,stroke-width:1px,color:#1D1D1F
+  style F5 fill:#FFFFFF,stroke:#E5E5EA,stroke-width:1px,color:#1D1D1F
+  style ENDFLOW fill:#FAFAFC,stroke:#D2D2D7,stroke-width:1.2px,color:#1D1D1F
+```
+
+</details>
+
 ## 3. Perancangan solusi teknis
 
 ### 3.1 Desain basis data
@@ -1438,4 +1604,4 @@ Endpoint di atas menggunakan prefiks `/api/v1`. Status `401` pada operasi privat
 
 Untuk presentasi, jelaskan keterkaitan kebutuhan dengan satu skenario end-to-end. Tunjukkan **FR-05 → UC-10 → AD-02 → kolom unik `students.nim` → layar Tambah → QA-07**. Peragakan simpan NIM baru, coba simpan NIM yang sama, lalu cari kembali catatan awal. Lanjutkan dengan **FR-10 → UC-17–19 → AD-04 → SnapshotLaporan → layar Laporan → QA-11/QA-12** untuk memperlihatkan bagaimana pratinjau dan PDF memakai informasi yang sama. Gunakan data fiktif.
 
-Diagram tersedia sebagai SVG siap tampil, kode PlantUML (`.puml` dan inline), serta versi Mermaid.js inline yang dapat langsung dirender di GitHub maupun dipindahkan ke draw.io / StarUML. Hasil pengujian aplikasi dan pemeriksaan perangkat mengikuti bukti pada rencana pengujian. [Rencana pengujian](../TEST-PLAN.md) · [Catatan implementasi](../TASKS.md)
+Diagram UML tersedia sebagai SVG siap tampil, kode PlantUML (`.puml` dan inline), serta versi Mermaid.js inline; **Flowchart Alur Aplikasi** (bagian 2.5) tersedia sebagai SVG berstandar ANSI/ISO dan sumber Mermaid.js (`.mmd` serta inline) yang siap dirender di GitHub maupun dipindahkan ke draw.io / StarUML. Hasil pengujian aplikasi dan pemeriksaan perangkat mengikuti bukti pada rencana pengujian. [Rencana pengujian](../TEST-PLAN.md) · [Catatan implementasi](../TASKS.md)

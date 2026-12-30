@@ -201,6 +201,14 @@ Proyek ini disusun untuk tugas mata kuliah **Analisis dan Perancangan Sistem Inf
 
 </details>
 
+### Flowchart Alur Aplikasi (End-to-End)
+
+![Flowchart Alur Aplikasi Akademik UBD](docs/perancangan/diagram/flowchart-alur-aplikasi.svg)
+
+<sub>Simbol standar <strong>ANSI/ISO</strong>: Oval = Mulai/Selesai &middot; Jajargenjang = Input/Output &middot; Persegi = Proses &middot; Belah Ketupat = Keputusan &middot; Silinder = Basis Data PostgreSQL</sub>
+
+[Penjelasan, Legenda & Kode Mermaid](docs/perancangan/README.md#25-flowchart-alur-aplikasi-end-to-end) &middot; [Sumber Mermaid (.mmd)](docs/perancangan/diagram/flowchart-alur-aplikasi.mmd)
+
 ## Fitur Utama
 
 | Kemampuan | Detail |
@@ -350,7 +358,7 @@ Uji integrasi dijalankan terhadap database terpisah berakhiran `_test` dan akan 
 
 | Dokumen | Cakupan |
 | --- | --- |
-| [Analisis & Perancangan Sistem (APSI / UML)](docs/perancangan/README.md) | Pemetaan IPO, FR/NFR, Use Case + tabel, Activity, Class, ERD, DDL, Arsitektur & GUI |
+| [Analisis & Perancangan Sistem (APSI / UML)](docs/perancangan/README.md) | Pemetaan IPO, FR/NFR, Use Case + tabel, Activity, Class, ERD, Flowchart, DDL, Arsitektur & GUI |
 | [Dokumen Perancangan (PDF)](docs/perancangan/Perancangan-Sistem-Akademik-UBD.pdf) | Versi PDF siap cetak/presentasi dari dokumen APSI & seluruh diagram UML |
 | [Spesifikasi Sistem](docs/spesifikasi-sistem.md) | Indeks paket spesifikasi dan keputusan desain |
 | [Context & Glosarium](CONTEXT.md) | Istilah akademik, peran petugas, dan bahasa domain |
